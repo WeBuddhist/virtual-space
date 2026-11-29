@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { LINING_INSET, buildSanctumInterior, sanctumLight } from '../src/rooms/sites/bodhgaya/sanctum';
-import { SANCTUM, TEMPLE } from '../src/rooms/sites/bodhgaya/tower';
+import { PORCH, SANCTUM, TEMPLE } from '../src/rooms/sites/bodhgaya/tower';
 
 const DOOR_X = TEMPLE.x1;
-const room = buildSanctumInterior(SANCTUM, DOOR_X);
+const room = buildSanctumInterior(SANCTUM, DOOR_X, PORCH);
 room.updateMatrixWorld(true);
 const meshes = room.children as THREE.Mesh[];
 
@@ -61,6 +61,27 @@ describe('the sanctum reads as a room', () => {
       expect(hit.distance).toBeLessThan(limit);
       expect(hit.distance).toBeGreaterThan(limit - 0.1);
     }
+  });
+
+  it('lines the porch too, inside its side walls and under its soffit', () => {
+    const ray = new THREE.Raycaster();
+    for (const x of [DOOR_X + 0.3, (DOOR_X + PORCH.x1) / 2, PORCH.x1 - 0.3]) {
+      const from = new THREE.Vector3(x, 1.4, 0);
+      for (const [dir, limit] of [[new THREE.Vector3(0, 0, 1), PORCH.halfW], [new THREE.Vector3(0, 0, -1), PORCH.halfW], [new THREE.Vector3(0, 1, 0), PORCH.height - 1.4]] as const) {
+        ray.set(from, dir);
+        const hit = ray.intersectObjects(meshes)[0];
+        expect(hit, `porch at x=${x}`).toBeDefined();
+        expect(hit.distance).toBeLessThan(limit);
+        expect(hit.distance).toBeGreaterThan(limit - 0.1);
+      }
+    }
+  });
+
+  it('lights the porch as daylight, brighter than the passage behind it', () => {
+    const at = (x: number) => sanctumLight(new THREE.Vector3(x, 1, 1), SANCTUM, DOOR_X, PORCH.x1).day;
+    expect(at(PORCH.x1 - 0.1)).toBeGreaterThan(at(DOOR_X - 0.1));
+    expect(at(DOOR_X - 0.1)).toBeGreaterThan(at(SANCTUM.x1 + 0.5));
+    expect(at(PORCH.x1 - 0.1)).toBeGreaterThan(0.9);
   });
 
   it('paints its own light, so it is the same room at noon and at midnight', () => {

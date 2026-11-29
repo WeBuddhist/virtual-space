@@ -11,6 +11,8 @@ const TEX = '/textures/bodhgaya/';
 export const TEMPLE = { x0: -14.6, x1: 0, z0: -7.3, z1: 7.3, baseH: 11 };
 /** the sanctum (x0…x1) and the vestibule passage (x1…0) inside the lower storey */
 export const SANCTUM = { x0: -10.5, x1: -4.5, halfW: 3, ceiling: 7, door: 0.9, doorH: 3.4 };
+/** the porch in front of the door: the clear space between its side walls and under its soffit */
+export const PORCH = { x1: 3.7, halfW: 1.15, height: 3.4 };
 
 /** walls of the tower and porch, for collisions (the door and passage stay open) */
 export const TOWER_COLLIDERS = [
@@ -153,7 +155,7 @@ export function buildTower() {
   mark(masses, 'tower');
   // (the vestibule and the sanctum lining stay whichever exterior is shown)
   // the passage from the door, and the sanctum's lamp-lit lining: see sanctum.ts
-  group.add(buildSanctumInterior(S, T.x1));
+  group.add(buildSanctumInterior(S, T.x1, PORCH));
   const exterior = group.children.length;
   const bandTex = nicheTexture(1, 8);
   const bandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: bandTex.map, bumpMap: bandTex.bump, bumpScale: 3, roughness: 0.95 });

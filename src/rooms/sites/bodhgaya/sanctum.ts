@@ -11,9 +11,9 @@ import { photo } from '../../../kit/textures';
 // a windowless room looks the same at noon and at midnight, and when you stand inside it
 // the walls fill the screen, so the cheapest material is also the right one.
 //
-// The shell is a closed box set a hand's width inside the masonry, and the passage has its
-// own lining a little inside its walls, so nothing of the tower's structure shows through
-// at the corners or lies in front of the plaster.
+// The shell is a closed box set a hand's width inside the masonry, and the passage and the
+// porch have their own lining a little inside their walls, so nothing of the tower's
+// structure shows through at the corners or lies in front of the plaster.
 
 const TEX = '/textures/bodhgaya/';
 
@@ -24,6 +24,9 @@ export interface SanctumPlan {
   /** half-width and height of the doorway in the east wall */
   door: number; doorH: number;
 }
+
+/** the porch outside the outer door: how far it runs east, and its clear width and height */
+export interface PorchPlan { x1: number; halfW: number; height: number }
 
 /** how far the lining stands inside the nominal walls */
 export const LINING_INSET = 0.1;
@@ -50,21 +53,23 @@ function worldUV(geo: THREE.BufferGeometry) {
  * The light a point on the wall receives, 0..~1.6: soot thickens with height, the candle
  * row glows on what is near it, and daylight reaches a little way in from the door.
  */
-export function sanctumLight(p: THREE.Vector3, plan: SanctumPlan, doorX: number) {
+export function sanctumLight(p: THREE.Vector3, plan: SanctumPlan, doorX: number, porchX = doorX) {
   const soot = 1 - 0.86 * smooth(1.0, plan.ceiling - 0.6, p.y);
   const lamp = new THREE.Vector3(plan.x0 + 2.4, 1.0, 0);
   const d2 = p.distanceToSquared(lamp);
   const glow = 1.25 * Math.exp(-d2 / (2 * 2.4 * 2.4));
-  // the passage brightens toward the open door
-  const day = p.x > plan.x1 ? 0.55 * smooth(plan.x1, doorX, p.x) * (1 - 0.5 * smooth(1.5, plan.doorH, p.y)) : 0;
+  // the passage brightens toward the open door, and the porch beyond it stands in daylight
+  const day = p.x > plan.x1
+    ? (0.55 * smooth(plan.x1, doorX, p.x) + 0.45 * smooth(doorX, porchX + 1e-6, p.x)) * (1 - 0.5 * smooth(1.5, plan.doorH, p.y))
+    : 0;
   return { soot, glow, day };
 }
 
-function bake(geo: THREE.BufferGeometry, plan: SanctumPlan, doorX: number) {
+function bake(geo: THREE.BufferGeometry, plan: SanctumPlan, doorX: number, porchX: number) {
   const p = geo.attributes.position, v = new THREE.Vector3();
   const c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
-    const { soot, glow, day } = sanctumLight(v.fromBufferAttribute(p, i), plan, doorX);
+    const { soot, glow, day } = sanctumLight(v.fromBufferAttribute(p, i), plan, doorX, porchX);
     // candle light is warm; daylight is neutral
     c[i * 3] = soot * (0.42 + glow) + day;
     c[i * 3 + 1] = soot * (0.42 + glow * 0.84) + day;
@@ -73,8 +78,9 @@ function bake(geo: THREE.BufferGeometry, plan: SanctumPlan, doorX: number) {
   geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
 }
 
-export function buildSanctumInterior(plan: SanctumPlan, doorX: number) {
+export function buildSanctumInterior(plan: SanctumPlan, doorX: number, porch?: PorchPlan) {
   const group = new THREE.Group();
+  const porchX = porch?.x1 ?? doorX;
   const plaster = new THREE.MeshBasicMaterial({ color: 0x716a63, vertexColors: true });
   photo(plaster, TEX + 'stucco.jpg', { repeat: [1, 1], mirror: true, keepColor: true });
   // the dado, door frame and corbels: the same surface, a shade lighter, as dressed stone
@@ -83,7 +89,7 @@ export function buildSanctumInterior(plan: SanctumPlan, doorX: number) {
 
   const finish = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
     worldUV(geo);
-    bake(geo, plan, doorX);
+    bake(geo, plan, doorX, porchX);
     const m = new THREE.Mesh(geo, mat);
     group.add(m);
     return m;
@@ -151,5 +157,13 @@ export function buildSanctumInterior(plan: SanctumPlan, doorX: number) {
   panel(len, top, mid, top / 2, -d + g, 'z+');
   panel(len, top, mid, top / 2, d - g, 'z-');
   panel(len, (d - g) * 2, mid, top, 0, 'y-');
+
+  // ---- the porch outside the door: the same lining, in daylight ------------------------
+  if (porch) {
+    const w = porch.halfW - g, h = porch.height - g, plen = porch.x1 - doorX, pmid = (porch.x1 + doorX) / 2;
+    panel(plen, h, pmid, h / 2, -w, 'z+');
+    panel(plen, h, pmid, h / 2, w, 'z-');
+    panel(plen, w * 2, pmid, h, 0, 'y-');
+  }
   return group;
 }
