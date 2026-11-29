@@ -183,7 +183,7 @@ describe('the full prostration', () => {
   it.each([
     ['bow', 'five-point'], ['bow', 'east-asian-bow'], ['bow', 'standing-bow'],
     ['palms', undefined], ['kneel', undefined], ['beads', undefined], ['walk', undefined], ['idle', undefined],
-    ['run', undefined], ['crouch', undefined], ['crouchWalk', undefined],
+    ['run', undefined], ['crouch', undefined], ['crouchWalk', undefined], ['jump', undefined],
   ] as const)('never flattens the skirt in %s %s', async (pose, style) => {
     const a = await withMocap();
     if (style) a.setBowStyle(style);
@@ -302,7 +302,7 @@ describe('skipping avatars the camera cannot see', () => {
     const cases = [
       ['bow', 'tibetan-prostration'], ['bow', 'five-point'], ['bow', 'east-asian-bow'], ['bow', 'standing-bow'],
       ['palms', undefined], ['kneel', undefined], ['beads', undefined], ['walk', undefined],
-      ['run', undefined], ['crouch', undefined], ['crouchWalk', undefined],
+      ['run', undefined], ['crouch', undefined], ['crouchWalk', undefined], ['jump', undefined],
     ] as const;
     for (const [pose, style] of cases) {
       const a = mocap ? await withMocap() : new Avatar(), m = body(a);

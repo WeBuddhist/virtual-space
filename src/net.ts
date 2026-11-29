@@ -5,7 +5,7 @@ import type { BowStyle } from './rooms/types';
 // (snapshot / move / seat / leave + practice events), carried as JSON.
 
 export type NetPose = 'walk' | 'run' | 'crouch' | 'crouchWalk' | 'kneel' | 'beads' | 'idle';
-export type Act = 'hello' | 'bow' | 'stand' | 'bead' | 'incense' | 'flowers';
+export type Act = 'hello' | 'bow' | 'stand' | 'bead' | 'incense' | 'flowers' | 'jump';
 /** what an offering was and where: the flower kind, and the shower centre or incense holder */
 export interface ActDetail { item?: FlowerId; at?: [number, number, number] }
 

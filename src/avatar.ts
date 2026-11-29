@@ -6,7 +6,7 @@ import type { BowStyle } from './rooms/types';
 // animated by eased keyframe clips (an AnimationMixer with crossfades) plus a small
 // procedural layer (breathing, head turn). Faces +z; its own left is +x.
 
-export type Pose = 'idle' | 'walk' | 'run' | 'crouch' | 'crouchWalk' | 'kneel' | 'beads' | 'palms' | 'bow';
+export type Pose = 'idle' | 'walk' | 'run' | 'crouch' | 'crouchWalk' | 'jump' | 'kneel' | 'beads' | 'palms' | 'bow';
 /** the poses the avatar steps in: walking, running (Shift) and walking crouched (C) */
 export const STEPPING: ReadonlySet<Pose> = new Set<Pose>(['walk', 'run', 'crouchWalk']);
 
@@ -149,6 +149,16 @@ const CLIPS: Record<string, { keys: Key[]; loop: boolean }> = {
         [6 * s, { ...leftLeads, ...legs(R_LAND, R_KICK), hipsY: 0.43 }],
       ] as Key[];
     })(),
+  },
+  // Space: the height comes from the jump itself (player.ts); this is the body in the air,
+  // knees drawn up and arms out at the top, then the legs reaching down to land
+  jump: {
+    loop: false,
+    keys: [
+      [0, { ...legs([-10, 20, 15], [-10, 20, 15], 4), ...swing(-20, -20, -30, -30, 20), spine: [6, 0, 0] }],
+      [0.16, { ...legs([-55, 85, 20], [-40, 75, 25], 4), ...swing(-60, -60, -35, -35, 40), spine: [-4, 0, 0], head: [-6, 0, 0] }],
+      [0.42, { ...legs([-22, 30, 0], [-22, 30, 0], 4), ...swing(-30, -30, -25, -25, 28), spine: [6, 0, 0] }],
+    ],
   },
   crouch: {
     loop: true,
@@ -681,7 +691,7 @@ export class Avatar {
 
   /** walking, bowing, or still blending from one pose to the next: the silhouette is changing */
   get moving() {
-    return STEPPING.has(this.pose) || this.pose === 'bow' || this.pose === 'palms' || this.time < this.settleAt;
+    return STEPPING.has(this.pose) || this.pose === 'jump' || this.pose === 'bow' || this.pose === 'palms' || this.time < this.settleAt;
   }
 
   setBowStyle(style: BowStyle) {
@@ -702,7 +712,8 @@ export class Avatar {
     const clip = pose === 'bow' ? this.bowStyle : pose;
     // sitting down and getting up deserve a slower blend than stepping off
     const slow = pose === 'kneel' || pose === 'beads' || pose === 'bow';
-    this.play(clip, slow ? 0.6 : 0.25);
+    // a jump is half a second long: its tuck has to show at once
+    this.play(clip, slow ? 0.6 : pose === 'jump' ? 0.1 : 0.25);
   }
 
   private play(name: string, fade: number) {
