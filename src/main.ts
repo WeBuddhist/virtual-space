@@ -17,7 +17,7 @@ import { loadedPhotos, photosPending } from './kit/textures';
 import { statuesPending } from './kit/statue';
 import { MERGED_LAYER, mergeStatic } from './kit/merge';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, type Pose } from './avatar';
-import { pixelRatioSteps, shadowDue, startStep } from './quality';
+import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Player } from './player';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
 import { AudioEngine, type Bus } from './audio';
@@ -860,32 +860,20 @@ const tmp = new THREE.Vector3();
 const clock = new THREE.Clock();
 let first = true;
 
-// Adaptive quality: while frames run long, step the render resolution down (bloom goes
-// at the lowest step); with sustained headroom, step back up. One step at a time,
-// a few seconds apart, so it settles instead of oscillating.
-const PR_STEPS = pixelRatioSteps(devicePixelRatio);
-// large canvases start one step down (see startStep); headroom earns the sharpest back
-let qStep = startStep(PR_STEPS, innerWidth, innerHeight), qTime = 0, qFrames = 0, qCooldown = 0;
-if (qStep > 0) {
-  renderer.setPixelRatio(PR_STEPS[qStep]);
-  composer.setPixelRatio(PR_STEPS[qStep]);
+// Adaptive quality (see QualityGovernor): the render resolution steps down while frames run
+// long and back up with headroom; large canvases start one step down, and bloom goes at
+// the lowest step.
+const quality = new QualityGovernor(pixelRatioSteps(devicePixelRatio), 0);
+quality.step = startStep(quality.steps, innerWidth, innerHeight);
+function applyQuality() {
+  renderer.setPixelRatio(quality.pixelRatio);
+  composer.setPixelRatio(quality.pixelRatio);
+  bloom.enabled = quality.bloom;
   resize();
 }
+if (quality.step > 0) applyQuality();
 function adaptQuality(raw: number) {
-  qTime += raw; qFrames++; qCooldown -= raw;
-  if (qTime < 2 || qCooldown > 0) return;
-  const avg = qTime / qFrames;
-  qTime = 0; qFrames = 0;
-  let next = qStep;
-  if (avg > 1 / 45 && qStep < PR_STEPS.length - 1) next = qStep + 1;
-  else if (avg < 1 / 57 && qCooldown < -8) next = qStep - 1;
-  if (next === qStep || next < 0) return;
-  qStep = next;
-  qCooldown = 4;
-  renderer.setPixelRatio(PR_STEPS[qStep]);
-  composer.setPixelRatio(PR_STEPS[qStep]);
-  bloom.enabled = qStep < PR_STEPS.length - 1;
-  resize();
+  if (quality.sample(raw)) applyQuality();
 }
 
 // line-of-sight checks for name tags are spread out: each tag is re-checked a few times a second
