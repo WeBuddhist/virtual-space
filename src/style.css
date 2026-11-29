@@ -156,6 +156,45 @@ html[lang='bo'] .dock button { font-size: 12px; }
 @keyframes m-thump { 25% { transform: scale(0.97); } 55% { transform: scale(1.015); } }
 @keyframes m-strike { 30% { transform: rotate(-14deg) translateX(-6px); } }
 
+/* ---------- the map: the site from above, what to do where, who is where ---------- */
+dialog.sheet.map-sheet { max-width: 920px; }
+.map-frame { position: relative; width: 100%; margin: 4px auto 0; border-radius: 16px; overflow: hidden; background: #2a2622; box-shadow: inset 0 0 0 0.5px var(--rim); }
+.map-frame img { display: block; width: 100%; height: 100%; object-fit: fill; }
+/* (in metres here: none of the HUD icons' 1.6-unit outline, which would be a 1.6 m band) */
+.map-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; stroke: none; stroke-width: 0; }
+.map-frame svg [data-act] { cursor: pointer; }
+.map-frame svg [data-act]:hover { filter: brightness(1.25); }
+.map-frame .m-kora .hit { fill: none; stroke: transparent; }
+.map-frame .m-kora .edge { fill: none; stroke: rgba(20, 17, 15, 0.7); stroke-linecap: round; }
+.map-frame .m-kora .line { fill: none; stroke: #f0b43c; stroke-linecap: round; }
+.map-frame .m-kora .arrow { fill: #f0b43c; stroke: rgba(20, 17, 15, 0.8); stroke-width: 0.3; }
+.map-frame .m-seat circle { fill: #7fc4d8; stroke: #14110f; stroke-width: 0.25; }
+.map-frame .m-offer circle { fill: #d9708a; stroke: #14110f; stroke-width: 0.3; }
+.map-frame .m-offer .petal { fill: #fbe9ee; }
+.map-frame .m-burner circle { fill: #e0893a; stroke: #14110f; stroke-width: 0.3; }
+.map-frame .m-burner .flame { fill: #fff3cf; }
+.map-frame .m-place circle { fill: #fff; stroke: #14110f; stroke-width: 0.2; }
+.map-frame .m-place text { fill: #fff; stroke: rgba(20, 17, 15, 0.85); paint-order: stroke; text-anchor: middle; font-family: var(--font); font-weight: 600; }
+.map-frame .m-others circle { fill: #f2eadf; stroke: #14110f; stroke-width: 0.25; }
+.map-frame .m-you circle, .map-frame .m-you path { fill: var(--chant); stroke: #14110f; stroke-width: 0.3; }
+.map-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; margin: 14px 4px 0; padding: 0; list-style: none; }
+.map-legend li { display: flex; align-items: flex-start; gap: 10px; font-size: var(--fs-s); }
+.map-legend span { display: flex; flex-direction: column; }
+.map-legend b { font-weight: 600; }
+html[lang='bo'] .map-legend b { font-weight: 400; }
+.map-legend small { color: var(--mute); line-height: 1.4; }
+.map-legend i { flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; box-shadow: 0 0 0 1px #14110f; }
+.map-legend .k-you { background: var(--chant); }
+.map-legend .k-others { background: #f2eadf; width: 12px; height: 12px; margin: 4px 2px 0; }
+.map-legend .k-seat { background: #7fc4d8; width: 12px; height: 12px; margin: 4px 2px 0; }
+.map-legend .k-offer { background: radial-gradient(circle, #fbe9ee 0 30%, #d9708a 34%); }
+.map-legend .k-burner { background: radial-gradient(circle, #fff3cf 0 30%, #e0893a 34%); }
+.map-legend .k-kora { border-radius: 2px; height: 4px; margin-top: 8px; background: repeating-linear-gradient(90deg, #f0b43c 0 5px, #14110f 5px 8px); }
+
+/* first person with a mouse: a small ring at the centre marks what a click acts on */
+.crosshair { position: absolute; z-index: 9; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  border: 1.5px solid rgba(255, 250, 240, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); pointer-events: none; }
+
 /* ---------- the dress panel: a button at the side opens it, the temple stays in view ---------- */
 .side-btn { position: absolute; z-index: 10; left: calc(10px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; padding: 10px 4px 8px; border-radius: 22px;

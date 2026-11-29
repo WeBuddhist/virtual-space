@@ -47,6 +47,9 @@ export interface OfferingSpot {
   holder?: THREE.Vector3;
 }
 
+/** a named place shown on the map */
+export interface Landmark { name: Bilingual; at: THREE.Vector3 }
+
 /** a resident practitioner who stays on one seat */
 export interface Resident { seat: number; robe?: number; shirt?: number; pose?: 'kneel' | 'bow' | 'beads' }
 
@@ -61,8 +64,9 @@ export interface Site {
   /** world yaw the visitor faces on arrival (avatar forward is +z) */
   spawnYaw: number;
   /**
-   * Orbit-camera pitch on arrival. The default (0.32) looks down at the avatar; a negative
-   * value lowers the camera and tilts the view up, so a tall temple is seen whole.
+   * Orbit-camera pitch on arrival. The default (0.32) looks down at the avatar; lower is
+   * more level, so more of a tall temple shows. The third-person view never looks up, so
+   * this is at least just above level (player.ts); looking up is for the eyes view.
    */
   spawnPitch?: number;
   bounds: Box2;
@@ -82,6 +86,8 @@ export interface Site {
   cameraSolids?: (Box2 & { y0?: number })[];
   /** shrines where visitors offer flowers and incense */
   shrines?: OfferingSpot[];
+  /** the named places the map labels (seats, shrines, the burner and the kora it marks itself) */
+  landmarks?: Landmark[];
   /**
    * Circumambulation: the path round the main shrine, clockwise (the shrine on the right),
    * whether a point is within its enclosure, and the way in from outside it.

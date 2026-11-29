@@ -56,7 +56,7 @@ A single Worker (`worker/index.ts`, config in `wrangler.jsonc`) serves the built
 | Dress panel (button at the left side): monk (default), man or woman; Tibetan, Theravada or Zen robes, jeans, Tibetan chuba or temple white; remembered and seen by everyone | ✅ |
 | Incense queue, offering box/donations, visit-token resume, regional sharding | ⏳ not yet |
 
-Keys: `WASD`/arrows walk · hold `Shift` run · hold `C` crouch · `Space` jump · hold `T` prostrate (hold again to stop; `1`/`E` toggle it at once) · `2` mala · `3` palms · `5` wood fish · `Esc` close.
+Keys: `WASD`/arrows walk · hold `Shift` run · hold `C` crouch · `Space` jump · hold `T` prostrate (hold again to stop; `1`/`E` toggle it at once) · `M` map (where to do what; tap a place to go) · first person: zoom all the way in or the eye button, the mouse looks, `Esc` leaves · `2` mala · `3` palms · `5` wood fish · `Esc` close.
 
 ## Layout
 

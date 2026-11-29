@@ -21,6 +21,8 @@ export interface World {
   clampToBounds(p: THREE.Vector3): void;
   addIncense(): void;
   update(dt: number, now: Date): void;
+  /** light the site as at a time of day (0…1), until the next update: the map is drawn at noon */
+  lightAt(dayFraction: number): void;
   daylight: number;
   /** a phone's smaller area, when the site has one; undefined on a desktop */
   area?: Box2;
@@ -143,6 +145,23 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
   const dayFog = new THREE.Color(temple.sky?.fog ?? 0xd8d5c8), nightFog = new THREE.Color(0x121725);
   let elapsed = 0;
 
+  /** sky, sun, haze and fill for a time of day (0…1 of a day); returns the daylight, 0…1 */
+  function light(dayFraction: number) {
+    const day = daylightAt(dayFraction);
+    world.daylight = day;
+    skyU.top.value.copy(nightTop).lerp(dayTop, day);
+    skyU.bottom.value.copy(nightBottom).lerp(dayBottom, day);
+    (scene.fog as THREE.Fog).color.copy(nightFog).lerp(dayFog, day);
+    (stars.material as THREE.PointsMaterial).opacity = (1 - day) * 0.9;
+    const sunAngle = (dayFraction - 0.25) * Math.PI * 2;
+    sun.position.set(Math.cos(sunAngle) * -30, Math.max(6, Math.sin(sunAngle) * 40), 18);
+    sun.intensity = 0.25 + day * 2.1;
+    sun.color.setHex(day > 0.5 ? 0xfff1d8 : 0x9fb0d8);
+    hemi.intensity = 0.25 + day * 0.95;
+    scene.environmentIntensity = 0.2 + day * 0.4;
+    return day;
+  }
+
   const world: World = {
     scene, site, siteRoots,
     floor: site.floor, cushions: site.cushions, burner: site.burner.object, colliders: site.colliders,
@@ -150,21 +169,12 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
     clampToBounds, addIncense,
     daylight: 1,
     area, trim,
+    lightAt(dayFraction) {
+      site.update(0, 1 - light(dayFraction), elapsed);
+    },
     update(dt, now) {
       elapsed += dt;
-      const clock = templeClock(temple, now);
-      const day = daylightAt(clock.dayFraction);
-      world.daylight = day;
-      skyU.top.value.copy(nightTop).lerp(dayTop, day);
-      skyU.bottom.value.copy(nightBottom).lerp(dayBottom, day);
-      (scene.fog as THREE.Fog).color.copy(nightFog).lerp(dayFog, day);
-      (stars.material as THREE.PointsMaterial).opacity = (1 - day) * 0.9;
-      const sunAngle = (clock.dayFraction - 0.25) * Math.PI * 2;
-      sun.position.set(Math.cos(sunAngle) * -30, Math.max(6, Math.sin(sunAngle) * 40), 18);
-      sun.intensity = 0.25 + day * 2.1;
-      sun.color.setHex(day > 0.5 ? 0xfff1d8 : 0x9fb0d8);
-      hemi.intensity = 0.25 + day * 0.95;
-      scene.environmentIntensity = 0.2 + day * 0.4;
+      const day = light(templeClock(temple, now).dayFraction);
       site.update(dt, 1 - day, elapsed);
 
       // incense burns for three minutes

@@ -5,7 +5,7 @@ import { AREA, BOUNDS, BURNER_AT, buildGrounds, RAIL } from './grounds';
 import { buildPilgrims, LOOP } from './pilgrims';
 import { buildShrine, IMAGE_FACE, LEDGE } from './shrine';
 import { loadKimi, useKimi } from './kimi';
-import { buildTower, SANCTUM, TOWER_COLLIDERS } from './tower';
+import { buildTower, SANCTUM, TEMPLE, TOWER_COLLIDERS } from './tower';
 
 // Mahabodhi Temple, Bodh Gaya (see docs/rooms/bodhgaya/reference.md).
 // Origin at the east door; +x east, +z south; the temple faces east (+x).
@@ -108,6 +108,18 @@ export function bodhgayaSite({ scene, rng, small }: SiteContext): Site {
       entrance: [new THREE.Vector3(RAIL.x1 + 1.5, 0, 0), new THREE.Vector3(RAIL.x1 - 1.5, 0, 0)],
     },
     shrines,
+    landmarks: [
+      // (labels sit just above their point on the map: these clear the seats they are near)
+      { name: { en: 'Mahabodhi Temple', bo: 'བྱང་ཆུབ་ཆེན་པོའི་མཆོད་རྟེན།' }, at: new THREE.Vector3((TEMPLE.x0 + TEMPLE.x1) / 2, 0, 8.4) },
+      { name: { en: 'Bodhi tree', bo: 'བྱང་ཆུབ་ཤིང་།' }, at: TREE.clone() },
+      { name: { en: 'Vajrasana', bo: 'རྡོ་རྗེ་གདན།' }, at: VAJRASANA.clone().setZ(3) },
+      { name: { en: 'Jewel Walk', bo: 'རིན་ཆེན་འཆག་ས།' }, at: new THREE.Vector3(TEMPLE.x0 + 8, 0, -10.5) },
+      { name: { en: 'Prostration boards', bo: 'ཕྱག་ཁྲི།' }, at: new THREE.Vector3(18, 0, 15.2) },
+      ...(small ? [] : [{ name: { en: 'Votive stupas', bo: 'མཆོད་རྟེན།' }, at: new THREE.Vector3(-3, 0, 24) }]),
+      { name: { en: 'Animeshlochana', bo: 'མིག་མི་འཛུམས་མཆོད་རྟེན།' }, at: new THREE.Vector3(26, 0, -10) },
+      { name: { en: 'Butter lamp house', bo: 'མཆོད་མེ་ཁང་།' }, at: new THREE.Vector3(26, 0, 31) },
+      { name: { en: 'Lotus pond', bo: 'པདྨའི་མཚོ།' }, at: new THREE.Vector3(-2, 0, 38) },
+    ],
     // the Kimi architecture replaces the hand-made pieces it covers (tagged userData.kimi)
     settled: kimi,
     keepUnmerged: (o) => !kimiIn && o.userData.kimi !== undefined,

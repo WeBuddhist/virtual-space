@@ -85,14 +85,18 @@ export function tibetanSite({ scene, temple, rng }: SiteContext): Site {
     burner: { object: grounds.burner, position: BURNER_AT.clone(), stand: BURNER_AT.clone().add(new THREE.Vector3(0, 0, -1.6)) },
     spawn,
     spawnYaw,
-    // look up at the hall and its Dharma-wheel tower from the gate
-    spawnPitch: -0.3,
+    // a level view of the hall and its Dharma-wheel tower from the forecourt
+    spawnPitch: 0.04,
     bounds: BOUNDS,
     area: AREA,
     groundHeight,
     occluders: [hall.group],
     cameraSolids: hall.cameraSolids,
     shrines,
+    landmarks: [
+      { name: { en: 'Golden Temple', bo: 'གསེར་གྱི་ལྷ་ཁང་།' }, at: new THREE.Vector3(0, 0, (HALL.z0 + HALL.z1) / 2) },
+      { name: { en: 'Main gate', bo: 'སྒོ་ཆེན།' }, at: new THREE.Vector3(0, 0, -46) },
+    ],
     kora: {
       path,
       // anywhere outside the hall is on the grounds the walk goes round

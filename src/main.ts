@@ -21,6 +21,7 @@ import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose }
 import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Hop, Player } from './player';
 import { savedChoice, wardrobe } from './wardrobe';
+import { siteMap } from './map';
 import { isDress, isWho, type DressId } from '../shared/looks';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
 import { AudioEngine, type Bus } from './audio';
@@ -146,6 +147,13 @@ if (world.site.spawnPitch !== undefined) player.camPitch = world.site.spawnPitch
 player.snapCamera();
 player.onEyes = (on) => {
   $('btn-eyes').setAttribute('aria-pressed', String(on));
+  // entered by zooming in, with a mouse: the browser wants a click before it lends the mouse
+  if (on && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (player.eyes && !player.mouseLook) toast(t('eyesClick')); }, 150);
+};
+// first person with a mouse: a dot marks what a click acts on; Esc gives the mouse back
+player.onMouseLook = (locked) => {
+  $('crosshair').hidden = !locked;
+  if (locked) toast(t('eyesMouse'));
 };
 $('btn-eyes').addEventListener('click', () => player.setEyes(!player.eyes));
 
@@ -532,7 +540,12 @@ function jump() {
 
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement)?.closest?.('input,dialog[open]')) return;
-  if (e.key === 'Escape') return dressing.open ? dressing.close() : closeOverlays();
+  if (e.key === 'Escape') {
+    if (dressing.open) return dressing.close();
+    // Esc leaves the eyes view (with the mouse captured, the browser lets go of it and that does it)
+    if (player.eyes) return player.setEyes(false);
+    return closeOverlays();
+  }
   if (mode === 'instrument' || mode === 'beads') {
     if (e.key === '2' && mode === 'beads') closeOverlays();
     if (e.key === '5' && mode === 'instrument') closeOverlays();
@@ -544,6 +557,7 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) jump();
   }
   if (e.key.toLowerCase() === 't' && !e.repeat) holdT();
+  if (e.key.toLowerCase() === 'm' && !e.repeat) openMap();
   if (e.key === '1' || e.key === 'e') mode === 'bow' ? stopBow(true) : startBow();
   if (e.key === '2') openBeads();
   if (e.key === '3') startPalms();
@@ -737,6 +751,41 @@ function myNetPose(): NetPose {
   return STEPPING.has(p) || p === 'crouch' ? (p as NetPose) : 'idle';
 }
 
+// ---- the map: where to do what -------------------------------------------
+const dlgMap = $<HTMLDialogElement>('dlg-map');
+dlgMap.querySelector<HTMLElement>('.if-kora')!.hidden = !kora;
+const siteMapUi = siteMap({
+  dialog: dlgMap, world, renderer,
+  avatars: () => [me.root, ...[...remotes.values()].map((r) => r.avatar.root)],
+  onAction(a) {
+    if (a.kind === 'seat') requestSeat(a.seat);
+    else if (a.kind === 'burner') offerIncense();
+    else if (a.kind === 'kora') startKora();
+    else if (a.kind === 'offering') {
+      // go and stand before the image, then choose what to offer there
+      leavePractice();
+      toast(t('offerWalk'));
+      const s = a.spot;
+      player.walkTo(s.stand, () => { player.yaw = s.yaw; renderOffer(); dlgOffer.showModal(); });
+    } else {
+      const p = a.to.clone();
+      world.clampToBounds(p);
+      p.y = world.groundHeight(p.x, p.z);
+      player.walkTo(p);
+    }
+  },
+});
+const meDot = () => ({ x: me.root.position.x, z: me.root.position.z, yaw: player.yaw });
+const othersDots = () => [...remotes.values()].map((r) => ({ x: r.avatar.root.position.x, z: r.avatar.root.position.z }));
+function openMap() {
+  // the map wants the mouse: give it back from the eyes view
+  if (player.mouseLook) document.exitPointerLock();
+  siteMapUi.show(meDot(), othersDots());
+}
+$('btn-map').addEventListener('click', openMap);
+onLangChange(() => siteMapUi.relabel());
+let mapRefreshAt = 0;
+
 // ---- HUD -----------------------------------------------------------------
 const soundBtn = $('btn-sound');
 // sound is on by default; muting is remembered for the next visit
@@ -856,7 +905,8 @@ $('bg-switch').addEventListener('click', () => audio.setBackground(!audio.backgr
 const dlgRooms = $<HTMLDialogElement>('dlg-rooms');
 const dlgPeople = $<HTMLDialogElement>('dlg-people');
 const dlgSettings = $<HTMLDialogElement>('dlg-settings');
-document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => (b.closest('dialog') as HTMLDialogElement).close()));
+// (the dress panel's Done is not in a dialog: it closes itself)
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog')?.close()));
 for (const d of [dlgRooms, dlgPeople, dlgSettings]) {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 }
@@ -1097,6 +1147,11 @@ function frame() {
     placeTag(`resident:${i}`, a);
   });
   refreshSunShadow(now, lively);
+  // the map's dots follow everyone a few times a second while it is open
+  if (siteMapUi.open && now > mapRefreshAt) {
+    mapRefreshAt = now + 200;
+    siteMapUi.refresh(meDot(), othersDots());
+  }
   placeTag(selfTagId, me);
 
   $('btn-incense').hidden = mode === 'bow' || me.root.position.distanceTo(BURNER) > 3.6;

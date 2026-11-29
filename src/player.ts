@@ -43,6 +43,16 @@ export class Hop {
   }
 }
 const RADIUS = 0.22;
+/**
+ * The third-person camera never drops below just over the head's height, so it looks level
+ * or down at the avatar, never up at the sky (the eyes view is for looking up).
+ */
+const ORBIT_MIN_PITCH = 0.04;
+const ORBIT_MAX_PITCH = 1.2;
+/** how far out the third-person camera may zoom, metres */
+const ORBIT_MAX_DIST = 14;
+/** mouse-look in the eyes view, radians per pixel of mouse movement */
+const LOOK_SPEED = 0.0022;
 /** how close the orbit camera comes to a wall or roof; under RADIUS, so the avatar is never inside one */
 const CAM_CLEAR = 0.18;
 
@@ -53,9 +63,10 @@ export interface PlayerEvents {
 }
 
 /**
- * Third-person controller: the camera orbits behind the avatar. Zooming all the way in
- * (or `setEyes(true)`) switches to the avatar's own eyes, where dragging turns the gaze
- * a full 360° and up and down, as if turning your head.
+ * Third-person controller: the camera orbits behind the avatar, level or above it. Zooming
+ * all the way in (or `setEyes(true)`) switches to the avatar's own eyes, where the gaze turns
+ * a full 360° and up to the sky: with a mouse, the mouse steers it (the pointer is locked,
+ * a click acts on what is under the centre dot, and Esc leaves); on a touch screen, dragging.
  */
 export class Player {
   yaw = Math.PI;            // avatar facing (+z local) → world yaw; PI faces the hall
@@ -66,6 +77,12 @@ export class Player {
   /** gaze pitch in eyes view: positive looks up */
   lookPitch = 0;
   onEyes: (on: boolean) => void = () => {};
+  /** the mouse is captured for looking (eyes view on a desktop), or let go */
+  onMouseLook: (locked: boolean) => void = () => {};
+  /** the mouse steers the gaze: the pointer is locked to the canvas */
+  get mouseLook() { return document.pointerLockElement === this.el; }
+  /** whether the mouse has steered the gaze since the eyes view began (losing that means Esc) */
+  private hadMouseLook = false;
   /** while seated: what the visitor faces; the orbit camera raises its aim toward it */
   focus: THREE.Vector3 | null = null;
   target: THREE.Vector3 | null = null;
@@ -123,9 +140,39 @@ export class Player {
     this.marker.visible = false;
   }
 
+  /** a mouse, as opposed to a touch screen: the eyes view then locks the pointer for looking */
+  private get hasMouse() { return matchMedia('(pointer: fine)').matches; }
+
+  /** capture the mouse for looking; it needs a click or key press to have just happened */
+  lockMouse() {
+    if (!this.eyes || !this.hasMouse || this.mouseLook) return;
+    try {
+      const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined;
+      p?.catch?.(() => {}); // refused (no click just before): the next click on the view asks again
+    } catch { /* pointer lock unavailable: dragging still looks around */ }
+  }
+
   private bind() {
     const el = this.el;
+    document.addEventListener('pointerlockchange', () => {
+      const locked = this.mouseLook;
+      if (locked) this.hadMouseLook = true;
+      // the mouse let go of the view in the eyes view (Esc, or the window lost focus): leave it
+      else if (this.eyes && this.hadMouseLook) this.setEyes(false);
+      this.onMouseLook(locked);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.mouseLook) return;
+      // move the mouse right to turn right, up to look up
+      this.camYaw -= e.movementX * LOOK_SPEED;
+      this.lookPitch = THREE.MathUtils.clamp(this.lookPitch - e.movementY * LOOK_SPEED, -1.35, 1.35);
+    });
     el.addEventListener('pointerdown', (e) => {
+      // in the eyes view, a click on the view first captures the mouse for looking
+      if (this.eyes && e.pointerType === 'mouse' && !this.mouseLook && this.hasMouse) {
+        this.lockMouse();
+        return;
+      }
       el.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragDist = 0;
@@ -151,8 +198,8 @@ export class Player {
           this.lookPitch = THREE.MathUtils.clamp(this.lookPitch + dy * 0.003, -1.35, 1.35);
         } else {
           this.camYaw -= dx * 0.006;
-          // below level the camera stops sinking and tilts up instead, to the sky
-          this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, -1.2, 1.2);
+          // down to level with the head at the lowest: the third-person view never looks up
+          this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.004, ORBIT_MIN_PITCH, ORBIT_MAX_PITCH);
         }
       }
     });
@@ -184,21 +231,29 @@ export class Player {
       return;
     }
     if (delta < 0 && this.camDist <= 1.6 + 1e-3) return this.setEyes(true);
-    this.camDist = THREE.MathUtils.clamp(this.camDist + delta * this.camDist, 1.6, 9);
+    this.camDist = THREE.MathUtils.clamp(this.camDist + delta * this.camDist, 1.6, ORBIT_MAX_DIST);
   }
 
   setEyes(on: boolean) {
     if (on === this.eyes) return;
     this.eyes = on;
+    this.hadMouseLook = false;
     this.lookPitch = on ? -this.camPitch * 0.4 : 0;
     this.avatar.root.visible = !on;
-    if (!on) this.camDist = 1.8;
+    if (!on) {
+      this.camDist = 1.8;
+      if (this.mouseLook) document.exitPointerLock();
+    }
     this.onEyes(on);
+    // with a mouse, it steers the gaze straight away (when a click or key brought the eyes view)
+    if (on) this.lockMouse();
   }
 
   private pick(e: PointerEvent) {
     const rect = this.el.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    // with the mouse captured, what is under the centre dot
+    const [cx, cy] = this.mouseLook ? [rect.left + rect.width / 2, rect.top + rect.height / 2] : [e.clientX, e.clientY];
+    const ndc = new THREE.Vector2(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
     // floors merged for drawing still answer clicks from their originals
     this.ray.layers.enable(MERGED_LAYER);
@@ -331,9 +386,8 @@ export class Player {
     this.duck += ((pose === 'crouch' || pose === 'crouchWalk' ? 1 : 0) - this.duck) * Math.min(1, dt * 8);
     const look = new THREE.Vector3(p.x, p.y + 0.9 - CROUCH_DROP * this.duck, p.z);
     if (this.focus) look.y += (this.focus.y - look.y) * 0.6;
-    // the orbit itself never goes below just under head height; past that, dragging
-    // further tilts the view upward over the avatar, toward towers, trees and sky
-    const orbit = Math.max(this.camPitch, -0.12);
+    // level with the head at the lowest, so the view never tilts up (whatever set camPitch)
+    const orbit = THREE.MathUtils.clamp(this.camPitch, ORBIT_MIN_PITCH, ORBIT_MAX_PITCH);
     const off = new THREE.Vector3(
       Math.sin(this.camYaw) * Math.cos(orbit),
       Math.sin(orbit),
@@ -345,13 +399,6 @@ export class Player {
     // walls and roofs pull the camera in at once; it eases back out as they clear
     const reach = this.cameraReach(look, this.camera.position);
     if (reach < 1) this.camera.position.lerp(look, 1 - reach);
-    const tilt = orbit - this.camPitch; // how far to look up past the avatar
-    if (tilt > 0) {
-      // continue smoothly from the angle at which the camera sees the head
-      const flat = Math.hypot(look.x - this.camera.position.x, look.z - this.camera.position.z);
-      const base = Math.atan2(look.y - this.camera.position.y, flat);
-      look.y = this.camera.position.y + flat * Math.tan(Math.min(base + tilt, 1.35));
-    }
     this.camera.lookAt(look);
   }
 }

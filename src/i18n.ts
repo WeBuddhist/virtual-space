@@ -84,6 +84,8 @@ const STRINGS = {
       + '<span>Crouch</span><span>Hold <kbd>C</kbd></span>'
       + '<span>Jump</span><span><kbd>Space</kbd></span>'
       + '<span>Look around</span><span>Drag, and scroll to zoom</span>'
+      + '<span>Through your eyes</span><span>Zoom all the way in, or the eye button; the mouse looks around, <kbd>Esc</kbd> to leave</span>'
+      + '<span>Map</span><span><kbd>M</kbd>, or the map button: where to do what</span>'
       + '<span>Prostrate</span><span>Hold <kbd>T</kbd>, and hold it again to stop (or press <kbd>1</kbd>)</span>'
       + '<span>Mala</span><span><kbd>2</kbd></span>'
       + '<span>Palms together</span><span><kbd>3</kbd></span>'
@@ -94,12 +96,31 @@ const STRINGS = {
       + '<span>ལུས་སྒུར།</span><span><kbd>C</kbd> མནན་ནས་འཛིན།</span>'
       + '<span>མཆོང་།</span><span><kbd>Space</kbd></span>'
       + '<span>ཁོར་ཡུག་ལྟ།</span><span>འཐེན། འཁོར་ལོས་ཆེ་ཆུང་།</span>'
+      + '<span>རང་མིག་གིས་ལྟ།</span><span>ཉེ་རུ་བཏང་། ཡང་ན་མིག་གི་མཐེབ། ཙི་ཙིས་ལྟ། <kbd>Esc</kbd> ཡིས་ཕྱིར་ཐོན།</span>'
+      + '<span>ས་ཁྲ།</span><span><kbd>M</kbd> ཡང་ན་ས་ཁྲའི་མཐེབ།</span>'
       + '<span>ཕྱག་འཚལ།</span><span><kbd>T</kbd> མནན་ནས་འཛིན། ཡང་བསྐྱར་འཛིན་ན་མཚམས་འཇོག (<kbd>1</kbd> ཡང་ཆོག)</span>'
       + '<span>ཕྲེང་བ།</span><span><kbd>2</kbd></span>'
       + '<span>ཐལ་མོ།</span><span><kbd>3</kbd></span>'
       + '<span>རོལ་ཆ།</span><span><kbd>5</kbd></span>'
       + '<span>ཁ་རྒྱག</span><span><kbd>Esc</kbd></span>',
   },
+
+  eyesMouse: { en: 'Move the mouse to look around. Esc to leave.', bo: 'ཙི་ཙིས་ཁོར་ཡུག་ལྟ། Esc ཡིས་ཕྱིར་ཐོན།' },
+  eyesClick: { en: 'Click the view to look around with the mouse', bo: 'མཐོང་སྣང་ལ་མནན་ནས་ཙི་ཙིས་ལྟ།' },
+
+  map: { en: 'Map', bo: 'ས་ཁྲ།' },
+  mapOpen: { en: 'Map (M)', bo: 'ས་ཁྲ། (M)' },
+  mapSub: { en: 'Where to do what. Tap a place to go there.', bo: 'གང་དུ་ཅི་བྱེད། གནས་ཤིག་མནན་ན་དེར་འགྲོ།' },
+  mapYou: { en: 'You', bo: 'ཁྱེད་རང་།' },
+  mapOthers: { en: 'Other visitors', bo: 'མཉམ་དུ་ཡོད་མཁན།' },
+  mapSeat: { en: 'Seats', bo: 'གདན།' },
+  mapSeatSub: { en: 'Sit to meditate; from a seat you can also prostrate or count the mala', bo: 'གདན་ཐོག་བསྡད་ནས་སྒོམ། ཕྱག་འཚལ་དང་ཕྲེང་བ་བགྲང་ཡང་ཆོག' },
+  mapOffer: { en: 'Offering places', bo: 'མཆོད་གནས།' },
+  mapOfferSub: { en: 'Offer flowers or incense before the image', bo: 'སྐུ་མདུན་དུ་མེ་ཏོག་དང་སྤོས་འབུལ།' },
+  mapBurner: { en: 'Incense burner', bo: 'སྤོས་ཕོར།' },
+  mapBurnerSub: { en: 'Light incense; everyone sees the smoke', bo: 'སྤོས་སྦར། དུ་བ་ཚང་མས་མཐོང་།' },
+  mapKora: { en: 'Circumambulation path', bo: 'སྐོར་ལམ།' },
+  mapKoraSub: { en: 'Walk it clockwise, the shrine on your right', bo: 'མཆོད་གནས་གཡས་སུ་བཞག་སྟེ་སྐོར།' },
 
   dressTitle: { en: 'Dress', bo: 'གྱོན་ཆས།' },
   whoHeading: { en: 'Who', bo: 'སུ།' },

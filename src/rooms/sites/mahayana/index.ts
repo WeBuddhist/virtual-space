@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Box2, Cushion, OfferingSpot, Site, SiteContext } from '../../types';
-import { AREA, BOUNDS, BURNER_AT, buildGrounds } from './grounds';
+import { AREA, BOUNDS, BURNER_AT, buildGrounds, COURT, LANTERN } from './grounds';
 import { BACK, buildHall, FRONT, HALL_Y, PODIUM, STEPS, W } from './hall';
 import { ALTAR, BUDDHA, buildShrine, FACE, OFFER_BOX_Z } from './shrine';
 
@@ -68,8 +68,8 @@ export function mahayanaSite({ scene, rng, small }: SiteContext): Site {
     burner: { object: grounds.burner, position: BURNER_AT.clone(), stand: BURNER_AT.clone().setY(0).add(new THREE.Vector3(0, 0, 2.4)) },
     spawn,
     spawnYaw,
-    // the Daibutsuden is tall: tilt up to its ridge and golden shibi
-    spawnPitch: -0.4,
+    // the Daibutsuden is tall: a level view, so as much of it shows as the camera allows
+    spawnPitch: 0.04,
     bounds: BOUNDS,
     area: AREA,
     groundHeight(x, z) {
@@ -83,6 +83,11 @@ export function mahayanaSite({ scene, rng, small }: SiteContext): Site {
     occluders: [hall.group],
     cameraSolids: [...hall.cameraSolids, ...grounds.cameraSolids],
     shrines,
+    landmarks: [
+      { name: { en: 'Great Buddha Hall', bo: 'སངས་རྒྱས་ཆེན་པོའི་ལྷ་ཁང་།' }, at: new THREE.Vector3(0, 0, -6) },
+      { name: { en: 'Octagonal lantern', bo: 'ཟུར་བརྒྱད་མར་མེ།' }, at: LANTERN.clone().setX(3.5) },
+      { name: { en: 'Middle Gate', bo: 'བར་སྒོ།' }, at: new THREE.Vector3(0, 0, COURT.z1 - 3) },
+    ],
     kora: {
       path: loop,
       inside: (p) => Math.abs(p.x) < W - 1 && p.z < FRONT - 1 && p.z > BACK + 1,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Cushion, OfferingSpot, Site, SiteContext } from '../../types';
 import { buildGrounds } from './grounds';
-import { AREA, BOUNDS, BURNER_AT, CLOISTER, FLOOR, IMAGE_FACE, OUTER, PORCH, PRANG, RAIL_X, STEPS, TABLE } from './plan';
+import { AREA, ATTHAROT, BELL_TOWER, BODHI, BOUNDS, BURNER_AT, CLOISTER, FLOOR, HALL, IMAGE_FACE, OUTER, PORCH, PRANG, RAIL_X, STEPS, TABLE } from './plan';
 import { buildShrine } from './shrine';
 import { buildSurrounds } from './surrounds';
 import { buildViharn } from './viharn';
@@ -89,14 +89,23 @@ export function theravadaSite({ scene, rng, small }: SiteContext): Site {
     burner: { object: grounds.burner, position: BURNER_AT.clone(), stand: BURNER_AT.clone().add(new THREE.Vector3(-1.5, 0, -0.4)) },
     spawn: new THREE.Vector3(-26, 0, 0),
     spawnYaw: EAST,
-    // the viharn's stacked gables, framed from the forecourt
-    spawnPitch: -0.2,
+    // a level view of the viharn's stacked gables from the forecourt
+    spawnPitch: 0.04,
     bounds: BOUNDS,
     area: AREA,
     groundHeight,
     occluders: [...viharn.occluders, ...grounds.occluders, ...surrounds.occluders],
     cameraSolids: [...viharn.cameraSolids, ...grounds.cameraSolids, ...surrounds.cameraSolids],
     shrines,
+    landmarks: [
+      // the viharn, named for its image (a long label, so over the hall's west end, clear of the prang's)
+      { name: { en: 'Phra Buddha Chinnarat', bo: 'ཕྲ་བུདྡྷ་ཆིན་ན་རཱཏ།' }, at: new THREE.Vector3(HALL.x0 + 12, 0, -HALL.halfW + 1) },
+      { name: { en: 'Prang', bo: 'མཆོད་རྟེན་ཆེན་པོ།' }, at: new THREE.Vector3(PRANG.x, 0, PRANG.z) },
+      { name: { en: 'Cloister of images', bo: 'སྐུ་བརྙན་གྱི་སྐོར་ཁང་།' }, at: new THREE.Vector3((CLOISTER.x0 + CLOISTER.x1) / 2, 0, CLOISTER.halfW - 1.6) },
+      { name: { en: 'Bell tower', bo: 'ཅོང་ཁང་།' }, at: new THREE.Vector3(BELL_TOWER.x, 0, BELL_TOWER.z) },
+      { name: { en: 'Three bodhi trees', bo: 'བྱང་ཆུབ་ཤིང་གསུམ།' }, at: new THREE.Vector3(BODHI[1][0], 0, BODHI[1][1]) },
+      { name: { en: 'Phra Attharot', bo: 'ཕྲ་ཨཏ་ཐ་རོཏ།' }, at: new THREE.Vector3(ATTHAROT.x + 6, 0, 0) },
+    ],
     kora: {
       path,
       inside: (p) => p.x > CLOISTER.x0 + 3.2 && p.x < CLOISTER.x1 - 3.2 && Math.abs(p.z) < CLOISTER.halfW - 3.2,

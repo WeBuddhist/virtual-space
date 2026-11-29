@@ -31,6 +31,9 @@
         <button class="ic eyes" id="btn-eyes" data-i18n-label="eyesView" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
         </button>
+        <button class="ic" id="btn-map" data-i18n-label="mapOpen">
+          <svg viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></svg>
+        </button>
         <button class="ic" id="btn-settings" data-i18n-label="settings">
           <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
         </button>
@@ -68,6 +71,9 @@
         <div class="list dress-list" id="dress-list"></div>
       </aside>
 
+      <!-- first person with a mouse: what a click acts on -->
+      <div class="crosshair" id="crosshair" hidden aria-hidden="true"></div>
+
       <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
       <div class="practice-layer" id="practice-layer" hidden>
@@ -93,6 +99,20 @@
           <svg viewBox="0 0 24 24"><path d="M12 21v-9M9 21h6M12 9c-2-2 2-3 0-6M15 9c-1.5-1.5 1.5-2.5 0-4.5" /></svg>
           <span><strong data-i18n="incense"></strong><small data-i18n="incenseSub"></small></span>
         </button>
+      </dialog>
+
+      <dialog id="dlg-map" class="sheet map-sheet">
+        <header class="sheet-h"><b data-i18n="map"></b><button class="done" data-close data-i18n="done"></button></header>
+        <p class="sub" data-i18n="mapSub"></p>
+        <div class="map-frame"><img alt="" /><svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg></div>
+        <ul class="map-legend">
+          <li><i class="k-you"></i><span><b data-i18n="mapYou"></b></span></li>
+          <li><i class="k-others"></i><span><b data-i18n="mapOthers"></b></span></li>
+          <li><i class="k-seat"></i><span><b data-i18n="mapSeat"></b><small data-i18n="mapSeatSub"></small></span></li>
+          <li><i class="k-offer"></i><span><b data-i18n="mapOffer"></b><small data-i18n="mapOfferSub"></small></span></li>
+          <li><i class="k-burner"></i><span><b data-i18n="mapBurner"></b><small data-i18n="mapBurnerSub"></small></span></li>
+          <li class="if-kora"><i class="k-kora"></i><span><b data-i18n="mapKora"></b><small data-i18n="mapKoraSub"></small></span></li>
+        </ul>
       </dialog>
 
       <dialog id="dlg-people" class="sheet">
