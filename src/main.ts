@@ -18,7 +18,7 @@ import { statuesPending } from './kit/statue';
 import { MERGED_LAYER, mergeStatic } from './kit/merge';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose } from './avatar';
 import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
-import { Player } from './player';
+import { Hop, Player } from './player';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
 import { AudioEngine, type Bus } from './audio';
 import { InstrumentStage, Mala } from './overlays';
@@ -474,6 +474,14 @@ function releaseT() {
   bowTab.classList.remove('holding');
 }
 
+/** Space: like starting to walk, a jump stands up from a cushion and leaves any practice */
+function jump() {
+  if (player.airborne) return;
+  leavePractice();
+  if (!player.jump()) return;
+  net?.act('jump');
+}
+
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement)?.closest?.('input,dialog[open]')) return;
   if (e.key === 'Escape') return closeOverlays();
@@ -481,6 +489,11 @@ window.addEventListener('keydown', (e) => {
     if (e.key === '2' && mode === 'beads') closeOverlays();
     if (e.key === '5' && mode === 'instrument') closeOverlays();
     return;
+  }
+  // Space jumps; on a button reached with Tab it still presses the button instead
+  if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+    e.preventDefault();
+    if (!e.repeat) jump();
   }
   if (e.key.toLowerCase() === 't' && !e.repeat) holdT();
   if (e.key === '1' || e.key === 'e') mode === 'bow' ? stopBow(true) : startBow();
@@ -490,9 +503,9 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 't') releaseT(); });
 window.addEventListener('blur', releaseT);
-// Space no longer prostrates, and it mustn't press whichever HUD button the mouse clicked
-// last either: those let go of focus after a click. A button reached with Tab keeps it, and
-// buttons in the sheets keep theirs for the dialog's own focus handling.
+// Space jumps, so it mustn't press whichever HUD button the mouse clicked last as well:
+// those let go of focus after a click. A button reached with Tab keeps it, and buttons in
+// the sheets keep theirs for the dialog's own focus handling.
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest?.('button');
   if (b && e.detail > 0 && !b.closest('dialog')) b.blur();
@@ -509,7 +522,7 @@ function toast(msg: string) {
 }
 
 // ---- remote visitors -----------------------------------------------------
-interface Remote { v: Visitor; avatar: Avatar; target: THREE.Vector3; yaw: number; bowing: boolean; palmsUntil: number }
+interface Remote { v: Visitor; avatar: Avatar; target: THREE.Vector3; yaw: number; bowing: boolean; palmsUntil: number; hop: Hop }
 const remotes = new Map<string, Remote>();
 const tags = new Map<string, HTMLElement>();
 const selfTagId = '__me';
@@ -558,7 +571,7 @@ function addRemote(v: Visitor) {
   avatar.root.position.set(v.x, world.groundHeight(v.x, v.z), v.z);
   avatar.root.rotation.y = v.yaw;
   scene.add(avatar.root);
-  remotes.set(v.id, { v, avatar, target: new THREE.Vector3(v.x, 0, v.z), yaw: v.yaw, bowing: false, palmsUntil: 0 });
+  remotes.set(v.id, { v, avatar, target: new THREE.Vector3(v.x, 0, v.z), yaw: v.yaw, bowing: false, palmsUntil: 0, hop: new Hop() });
   makeTag(v.id, v.name, v.color);
 }
 function removeRemote(id: string) {
@@ -625,6 +638,8 @@ function onMessage(m: ServerMsg) {
       if (m.act === 'hello') { r.palmsUntil = performance.now() + PALMS_SECONDS * 1000; r.bowing = false; bubble(m.id, '🙏'); }
       if (m.act === 'bow') { r.bowing = true; if (m.style) r.avatar.setBowStyle(m.style); }
       if (m.act === 'stand') r.bowing = false;
+      // positions carry no height: each client plays the jump itself
+      if (m.act === 'jump') { r.bowing = false; r.palmsUntil = 0; r.hop.start(); }
       if (m.act === 'incense') (m.at ? offerings.incense(new THREE.Vector3(...m.at)) : world.addIncense());
       if (m.act === 'flowers' && m.item && m.at) offerings.shower(m.item, new THREE.Vector3(...m.at));
       if (m.act === 'bead') bubble(m.id, '📿');
@@ -969,13 +984,15 @@ function frame() {
     if (!koraLead.length) koraNext = (koraNext + 1) % kora.path.length;
     koraStep();
   }
-  if (walking) {
+  if (player.airborne) {
+    me.setPose('jump');
+  } else if (walking) {
     if (mode === 'palms' || mode === 'kneel') mode = 'free';
     me.setPose(player.gait === 'run' ? 'run' : player.gait === 'crouch' ? 'crouchWalk' : 'walk');
   } else if (mode === 'free' && player.gait === 'crouch') {
     // crouching only from standing: C does nothing while seated, bowing or greeting
     me.setPose('crouch');
-  } else if (STEPPING.has(me.currentPose) || me.currentPose === 'crouch') {
+  } else if (STEPPING.has(me.currentPose) || me.currentPose === 'crouch' || me.currentPose === 'jump') {
     me.setPose('idle');
   }
   if (mode === 'bow') {
@@ -995,12 +1012,13 @@ function frame() {
     const gap = Math.hypot(r.target.x - p.x, r.target.z - p.z);
     p.x += (r.target.x - p.x) * Math.min(1, dt * 8);
     p.z += (r.target.z - p.z) * Math.min(1, dt * 8);
-    p.y = world.groundHeight(p.x, p.z);
+    p.y = world.groundHeight(p.x, p.z) + r.hop.update(Math.min(dt, 0.05));
     const dy = Math.atan2(Math.sin(r.yaw - r.avatar.root.rotation.y), Math.cos(r.yaw - r.avatar.root.rotation.y));
     r.avatar.root.rotation.y += dy * Math.min(1, dt * 10);
     let pose: Pose = 'idle';
     const crouched = r.v.pose === 'crouch' || r.v.pose === 'crouchWalk';
-    if (r.bowing) pose = 'bow';
+    if (r.hop.airborne) pose = 'jump';
+    else if (r.bowing) pose = 'bow';
     else if (now < r.palmsUntil) pose = 'palms';
     else if (gap > 0.05 || STEPPING.has(r.v.pose as Pose) && gap > 0.02) pose = r.v.pose === 'run' ? 'run' : crouched ? 'crouchWalk' : 'walk';
     else if (r.v.pose === 'kneel') pose = 'kneel';

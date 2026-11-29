@@ -14,6 +14,34 @@ const CROUCH_DROP = 0.28;
 
 /** how the visitor moves, as in most games: hold Shift to run, hold C to crouch (crouching wins) */
 export type Gait = 'walk' | 'run' | 'crouch';
+
+// Space jumps: half a metre up, half a second in the air. Gravity is game-strong rather
+// than real, so the hop feels snappy instead of floaty.
+export const JUMP_HEIGHT = 0.5;
+const GRAVITY = 16;
+const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+
+/** a jump: height above the ground under gravity; the visitor's and every remote avatar's */
+export class Hop {
+  lift = 0;
+  private v = 0;
+  get airborne() { return this.lift > 0 || this.v > 0; }
+  /** leave the ground; false if already in the air */
+  start() {
+    if (this.airborne) return false;
+    this.v = JUMP_SPEED;
+    return true;
+  }
+  /** advance by dt seconds and return the height above the ground */
+  update(dt: number) {
+    if (!this.airborne) return 0;
+    // the exact step under constant gravity, so the height doesn't depend on the frame rate
+    this.lift = Math.max(0, this.lift + this.v * dt - 0.5 * GRAVITY * dt * dt);
+    this.v -= GRAVITY * dt;
+    if (this.lift === 0) this.v = 0;
+    return this.lift;
+  }
+}
 const RADIUS = 0.22;
 /** how close the orbit camera comes to a wall or roof; under RADIUS, so the avatar is never inside one */
 const CAM_CLEAR = 0.18;
@@ -45,6 +73,7 @@ export class Player {
   gait: Gait = 'walk';
   /** 0…1, eases the camera down while crouched */
   private duck = 0;
+  private hop = new Hop();
   private keys = new Set<string>();
   private marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private ray = new THREE.Raycaster();
@@ -73,6 +102,12 @@ export class Player {
   }
 
   get position() { return this.avatar.root.position; }
+  get airborne() { return this.hop.airborne; }
+
+  /** jump from the ground (Space); false while already in the air */
+  jump() {
+    return this.enabled && this.hop.start();
+  }
 
   walkTo(p: THREE.Vector3, onArrive?: () => void) {
     this.target = p.clone();
@@ -224,7 +259,8 @@ export class Player {
         const f = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
         const r = new THREE.Vector3(-f.z, 0, f.x);
         move.addScaledVector(f, fwd).addScaledVector(r, side).normalize();
-        if (!STEPPING.has(this.avatar.currentPose)) this.events.onMoveStart();
+        // (a jump has already left any practice, so steering in the air starts nothing)
+        if (!STEPPING.has(this.avatar.currentPose) && !this.hop.airborne) this.events.onMoveStart();
       }
     }
     if (!move.lengthSq() && this.target) {
@@ -253,7 +289,10 @@ export class Player {
       this.focus = null;
       if (this.target && this.blocked(pos.x + move.x * 0.05, pos.z + move.z * 0.05, this.world.colliders) && this.stuck(pos)) this.stop();
     }
-    pos.y += (this.world.groundHeight(pos.x, pos.z) - pos.y) * Math.min(1, dt * 14);
+    // the feet follow the ground (eased over steps), and a jump rides on top of that
+    const base = pos.y - this.hop.lift;
+    const lift = this.hop.update(Math.min(dt, 0.05));
+    pos.y = base + (this.world.groundHeight(pos.x, pos.z) - base) * Math.min(1, dt * 14) + lift;
     this.avatar.root.rotation.y = this.yaw;
     this.avatar.speed = walking ? 1 : 0;
     this.updateCamera(dt);

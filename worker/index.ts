@@ -20,7 +20,7 @@ const COLORS = ['#bdc5ad', '#cbbdab', '#b9c8c2', '#c8bd9c', '#c9b3b8', '#b4bfd0'
 const POSES = new Set(['walk', 'run', 'crouch', 'crouchWalk', 'kneel', 'beads', 'idle']);
 /** the poses a visitor moves in; moving gives up a seat */
 const STEPPING = new Set(['walk', 'run', 'crouchWalk']);
-const ACTS = new Set(['hello', 'bow', 'stand', 'bead', 'incense', 'flowers']);
+const ACTS = new Set(['hello', 'bow', 'stand', 'bead', 'incense', 'flowers', 'jump']);
 /** a point in the site, as [x, y, z] metres, or undefined if malformed */
 const point = (p: unknown): [number, number, number] | undefined =>
   Array.isArray(p) && p.length === 3 && p.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1000)
