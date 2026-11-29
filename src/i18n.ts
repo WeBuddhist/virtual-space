@@ -76,10 +76,27 @@ const STRINGS = {
   on: { en: 'On', bo: 'ཕྱེ།' },
   off: { en: 'Off', bo: 'བཀག' },
   language: { en: 'Language', bo: 'སྐད་ཡིག' },
-  controls: { en: 'How to move', bo: 'འགུལ་སྟངས།' },
+  controls: { en: 'Controls', bo: 'འགུལ་སྟངས།' },
+  // pairs of cells for the .keys grid: what to do, then how
   controlsBody: {
-    en: 'Walk by clicking the ground, or with WASD and the arrow keys.<br>Drag to look around and scroll to zoom.<br>Keys: 1 or Space to prostrate, 2 for the mala, 3 for palms together, 5 for instruments.',
-    bo: 'ས་ངོས་མནན་ནམ། WASD དང་མདའ་རྟགས་ཀྱིས་འགྲོ།<br>འཐེན་ནས་ལྟ། འཁོར་ལོས་ཆེ་ཆུང་།<br>1 ཡང་ན་ Space ཕྱག་འཚལ། 2 ཕྲེང་བ། 3 ཐལ་མོ། 5 རོལ་ཆ།',
+    en: '<span>Walk</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys, or click the ground</span>'
+      + '<span>Run</span><span>Hold <kbd>Shift</kbd> while you walk</span>'
+      + '<span>Crouch</span><span>Hold <kbd>C</kbd></span>'
+      + '<span>Look around</span><span>Drag, and scroll to zoom</span>'
+      + '<span>Prostrate</span><span>Hold <kbd>T</kbd>, and hold it again to stop (or press <kbd>1</kbd>)</span>'
+      + '<span>Mala</span><span><kbd>2</kbd></span>'
+      + '<span>Palms together</span><span><kbd>3</kbd></span>'
+      + '<span>Instruments</span><span><kbd>5</kbd></span>'
+      + '<span>Close</span><span><kbd>Esc</kbd></span>',
+    bo: '<span>འགྲོ།</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> དང་མདའ་རྟགས། ཡང་ན་ས་ངོས་མནན།</span>'
+      + '<span>རྒྱུག</span><span><kbd>Shift</kbd> མནན་ནས་འཛིན།</span>'
+      + '<span>ལུས་སྒུར།</span><span><kbd>C</kbd> མནན་ནས་འཛིན།</span>'
+      + '<span>ཁོར་ཡུག་ལྟ།</span><span>འཐེན། འཁོར་ལོས་ཆེ་ཆུང་།</span>'
+      + '<span>ཕྱག་འཚལ།</span><span><kbd>T</kbd> མནན་ནས་འཛིན། ཡང་བསྐྱར་འཛིན་ན་མཚམས་འཇོག (<kbd>1</kbd> ཡང་ཆོག)</span>'
+      + '<span>ཕྲེང་བ།</span><span><kbd>2</kbd></span>'
+      + '<span>ཐལ་མོ།</span><span><kbd>3</kbd></span>'
+      + '<span>རོལ་ཆ།</span><span><kbd>5</kbd></span>'
+      + '<span>ཁ་རྒྱག</span><span><kbd>Esc</kbd></span>',
   },
 
   room: { en: 'Room', bo: 'ཁང་མིག' },

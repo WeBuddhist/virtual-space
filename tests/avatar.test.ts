@@ -183,6 +183,7 @@ describe('the full prostration', () => {
   it.each([
     ['bow', 'five-point'], ['bow', 'east-asian-bow'], ['bow', 'standing-bow'],
     ['palms', undefined], ['kneel', undefined], ['beads', undefined], ['walk', undefined], ['idle', undefined],
+    ['run', undefined], ['crouch', undefined], ['crouchWalk', undefined],
   ] as const)('never flattens the skirt in %s %s', async (pose, style) => {
     const a = await withMocap();
     if (style) a.setBowStyle(style);
@@ -192,6 +193,51 @@ describe('the full prostration', () => {
       a.update(1 / 30);
       expect(body(a).morphTargetInfluences![0]).toBe(0);
     }
+  });
+});
+
+describe('running (Shift) and crouching (C)', () => {
+  /** the lowest point of each sole, left then right */
+  const soles = (a: Avatar) => [1, -1].map((side) => Math.min(...posed(a, (part, b) => part === 'dark' && b.y < 0.1 && Math.sign(b.x) === side).map((p) => p.y)));
+  /** step the clip on a frame at a time, recording the lower of the two soles */
+  function lowestSole(a: Avatar, seconds: number) {
+    const out: number[] = [];
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      a.update(1 / 30);
+      a.root.updateMatrixWorld(true);
+      body(a).skeleton.update();
+      out.push(Math.min(...soles(a)));
+    }
+    return out;
+  }
+
+  it('crouches a head lower, with both feet flat on the floor', () => {
+    const a = new Avatar();
+    play(a, 'idle', 1);
+    const standing = a.headTop(new THREE.Vector3()).y;
+    play(a, 'crouch', 1.5);
+    expect(standing - a.headTop(new THREE.Vector3()).y).toBeGreaterThan(0.15);
+    for (const y of soles(a)) expect(Math.abs(y)).toBeLessThan(0.02);
+  });
+
+  it('always has a foot down in the crouching walk, and never sinks one into the floor', () => {
+    const a = new Avatar();
+    play(a, 'crouchWalk', 1);
+    for (const y of lowestSole(a, 2)) {
+      expect(y).toBeGreaterThan(-0.025);
+      expect(y).toBeLessThan(0.015);
+    }
+  });
+
+  it('runs with a short flight, landing every step without sinking into the floor', () => {
+    const a = new Avatar();
+    play(a, 'run', 1);
+    const ys = lowestSole(a, 2);
+    expect(Math.min(...ys)).toBeGreaterThan(-0.03);
+    // both feet off the floor at some point: that is what makes it a run
+    expect(Math.max(...ys)).toBeGreaterThan(0.01);
+    // and a foot comes down again within every step (a step is a quarter second)
+    for (let i = 0; i + 8 <= ys.length; i++) expect(Math.min(...ys.slice(i, i + 8))).toBeLessThan(0.01);
   });
 });
 
@@ -256,6 +302,7 @@ describe('skipping avatars the camera cannot see', () => {
     const cases = [
       ['bow', 'tibetan-prostration'], ['bow', 'five-point'], ['bow', 'east-asian-bow'], ['bow', 'standing-bow'],
       ['palms', undefined], ['kneel', undefined], ['beads', undefined], ['walk', undefined],
+      ['run', undefined], ['crouch', undefined], ['crouchWalk', undefined],
     ] as const;
     for (const [pose, style] of cases) {
       const a = mocap ? await withMocap() : new Avatar(), m = body(a);
@@ -356,7 +403,7 @@ describe('animating less when nobody is looking', () => {
     expect(a.moving).toBe(true); // sitting down
     for (let f = 0; f < 90; f++) a.update(1 / 60);
     expect(a.moving).toBe(false); // seated
-    for (const pose of ['walk', 'bow', 'palms'] as const) {
+    for (const pose of ['walk', 'run', 'crouchWalk', 'bow', 'palms'] as const) {
       a.setPose(pose);
       for (let f = 0; f < 90; f++) a.update(1 / 60);
       expect(a.moving, pose).toBe(true);

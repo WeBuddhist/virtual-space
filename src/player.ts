@@ -1,10 +1,19 @@
 import * as THREE from 'three';
-import type { Avatar } from './avatar';
+import { STEPPING, type Avatar } from './avatar';
 import type { Box2, Cushion, World } from './world';
 import { MERGED_LAYER } from './kit/merge';
 
 // matched to the captured walk cycle so the feet do not slide
 const SPEED = 1.5;
+/** holding Shift; matched to the stride of the run clip (avatar.ts) */
+const RUN_SPEED = 2.3;
+/** holding C; matched to the stride of the crouching walk */
+const CROUCH_SPEED = 0.6;
+/** how much lower the orbit camera aims while crouching, metres */
+const CROUCH_DROP = 0.28;
+
+/** how the visitor moves, as in most games: hold Shift to run, hold C to crouch (crouching wins) */
+export type Gait = 'walk' | 'run' | 'crouch';
 const RADIUS = 0.22;
 /** how close the orbit camera comes to a wall or roof; under RADIUS, so the avatar is never inside one */
 const CAM_CLEAR = 0.18;
@@ -32,6 +41,10 @@ export class Player {
   /** while seated: what the visitor faces; the orbit camera raises its aim toward it */
   focus: THREE.Vector3 | null = null;
   target: THREE.Vector3 | null = null;
+  /** from the keys held this frame; it applies to clicked walks too */
+  gait: Gait = 'walk';
+  /** 0…1, eases the camera down while crouched */
+  private duck = 0;
   private keys = new Set<string>();
   private marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private ray = new THREE.Raycaster();
@@ -200,8 +213,9 @@ export class Player {
   update(dt: number): boolean {
     const pos = this.position;
     const move = new THREE.Vector3();
+    const k = this.keys;
+    this.gait = !this.enabled ? 'walk' : k.has('c') ? 'crouch' : k.has('shift') ? 'run' : 'walk';
     if (this.enabled) {
-      const k = this.keys;
       const fwd = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
       const side = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
       if (fwd || side) {
@@ -210,7 +224,7 @@ export class Player {
         const f = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
         const r = new THREE.Vector3(-f.z, 0, f.x);
         move.addScaledVector(f, fwd).addScaledVector(r, side).normalize();
-        if (this.avatar.currentPose !== 'walk') this.events.onMoveStart();
+        if (!STEPPING.has(this.avatar.currentPose)) this.events.onMoveStart();
       }
     }
     if (!move.lengthSq() && this.target) {
@@ -225,7 +239,8 @@ export class Player {
     }
     let walking = false;
     if (move.lengthSq()) {
-      const step = SPEED * Math.min(dt, 0.05);
+      const speed = this.gait === 'run' ? RUN_SPEED : this.gait === 'crouch' ? CROUCH_SPEED : SPEED;
+      const step = speed * Math.min(dt, 0.05);
       const nx = pos.x + move.x * step, nz = pos.z + move.z * step;
       // axis-separated sliding against obstacles
       if (!this.blocked(nx, pos.z, this.world.colliders)) pos.x = nx;
@@ -273,7 +288,9 @@ export class Player {
       return;
     }
     const p = this.position;
-    const look = new THREE.Vector3(p.x, p.y + 0.9, p.z);
+    const pose = this.avatar.currentPose;
+    this.duck += ((pose === 'crouch' || pose === 'crouchWalk' ? 1 : 0) - this.duck) * Math.min(1, dt * 8);
+    const look = new THREE.Vector3(p.x, p.y + 0.9 - CROUCH_DROP * this.duck, p.z);
     if (this.focus) look.y += (this.focus.y - look.y) * 0.6;
     // the orbit itself never goes below just under head height; past that, dragging
     // further tilts the view upward over the avatar, toward towers, trees and sky
