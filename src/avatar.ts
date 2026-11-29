@@ -6,7 +6,9 @@ import type { BowStyle } from './rooms/types';
 // animated by eased keyframe clips (an AnimationMixer with crossfades) plus a small
 // procedural layer (breathing, head turn). Faces +z; its own left is +x.
 
-export type Pose = 'idle' | 'walk' | 'kneel' | 'beads' | 'palms' | 'bow';
+export type Pose = 'idle' | 'walk' | 'run' | 'crouch' | 'crouchWalk' | 'kneel' | 'beads' | 'palms' | 'bow';
+/** the poses the avatar steps in: walking, running (Shift) and walking crouched (C) */
+export const STEPPING: ReadonlySet<Pose> = new Set<Pose>(['walk', 'run', 'crouchWalk']);
 
 /** appearance knobs; the avatar picker edits these */
 export interface Look { robe: number; shirt: number; skin: number }
@@ -78,6 +80,35 @@ const LOTUS_LEGS: PoseDef = {
 };
 const DHYANA: PoseDef = mirrorArms([-22, 0, -4], [-62, -28, 0], [0, 0, 22]);
 
+/** [thigh, shin, foot] about x, for the left leg then the right; thighs spread `out` degrees */
+type Leg = [number, number, number];
+const legs = (l: Leg, r: Leg, out = 0): PoseDef => ({
+  thighL: [l[0], 0, out], shinL: [l[1], 0, 0], footL: [l[2], 0, 0],
+  thighR: [r[0], 0, -out], shinR: [r[1], 0, 0], footR: [r[2], 0, 0],
+});
+/** upper arms swung to `l` and `r` about x, elbows bent by `fl` and `fr` */
+const swing = (l: number, r: number, fl: number, fr: number, out: number): PoseDef => ({
+  upperArmL: [l, 0, out], upperArmR: [r, 0, -out], foreArmL: [fl, 0, 0], foreArmR: [fr, 0, 0],
+});
+
+// Holding C. The hip joint drops to 0.28 m; a thigh 60° forward with the knee bent 103°
+// puts the ankle back at its standing height (3 cm), just ahead of the hips, foot flat.
+const CROUCH_UPPER: PoseDef = { hipsY: 0.3, hipsZ: -0.03, chest: [8, 0, 0], neck: [-18, 0, 0] };
+const CROUCH: PoseDef = {
+  ...CROUCH_UPPER, spine: [28, 0, 0], head: [-8, 0, 0],
+  ...legs([-60, 103, -43], [-60, 103, -43], 6), ...mirrorArms([-38, 0, 12], [-52, 0, 0]),
+};
+// The crouching walk, at the same height: each foot lands 24 cm ahead of the hips and
+// leaves 4 cm behind them, so a 0.9 s cycle covers ground at CROUCH_SPEED (player.ts).
+const CROUCH_CYCLE = 0.9;
+const C_LAND: Leg = [-75, 63, 12], C_UNDER: Leg = [-70, 97, -27], C_LEAVE: Leg = [-40, 104, -50], C_LIFT: Leg = [-68, 122, -40];
+// Holding Shift: a child's jog, leaning in, elbows bent. Per step: land, pass (the hips at
+// their lowest, the other knee coming through), push off into a short flight.
+const RUN_CYCLE = 0.48;
+const R_LAND: Leg = [-35, 20, -5], R_PASS: Leg = [-5, 32, -25], R_PUSH: Leg = [22, 25, 30];
+const R_KICK: Leg = [25, 60, 25], R_KNEE: Leg = [-45, 115, 25], R_REACH: Leg = [-55, 70, -5];
+const RUN_UPPER: PoseDef = { chest: [4, 0, 0], neck: [-8, 0, 0] };
+
 type Key = [number, PoseDef];
 
 /** each named clip: keyframes (seconds) and whether it loops */
@@ -99,6 +130,48 @@ const CLIPS: Record<string, { keys: Key[]; loop: boolean }> = {
       [0.75, { thighR: [-4, 0, 0], shinR: [6, 0, 0], thighL: [-12, 0, 0], shinL: [58, 0, 0], footL: [-10, 0, 0], upperArmL: [0, 0, 7], upperArmR: [0, 0, -7], spine: [4, 0, 0], hipsY: 0.475 }],
       [1, { thighL: [-26, 0, 0], shinL: [6, 0, 0], footL: [-10, 0, 0], thighR: [18, 0, 0], shinR: [22, 0, 0], footR: [14, 0, 0], upperArmL: [16, 0, 7], upperArmR: [-20, 0, -7], foreArmL: [-14, 0, 0], foreArmR: [-14, 0, 0], spine: [4, 6, 0], head: [-3, -5, 0], hipsY: 0.455 }],
     ],
+  },
+  run: {
+    loop: true,
+    keys: (() => {
+      const s = RUN_CYCLE / 6;
+      // the left foot lands with the right arm forward; the arms cross over as the legs do
+      const leftLeads: PoseDef = { ...RUN_UPPER, ...swing(30, -40, -75, -100, 10), spine: [14, 6, 0], head: [-4, -5, 0] };
+      const rightLeads: PoseDef = { ...RUN_UPPER, ...swing(-40, 30, -100, -75, 10), spine: [14, -6, 0], head: [-4, 5, 0] };
+      const passing: PoseDef = { ...RUN_UPPER, ...swing(-5, -5, -90, -90, 10), spine: [14, 0, 0], head: [-4, 0, 0], hipsY: 0.425 };
+      return [
+        [0, { ...leftLeads, ...legs(R_LAND, R_KICK), hipsY: 0.43 }],
+        [s, { ...passing, ...legs(R_PASS, R_KNEE) }],
+        [2 * s, { ...rightLeads, ...legs(R_PUSH, R_REACH), hipsY: 0.455 }],
+        [3 * s, { ...rightLeads, ...legs(R_KICK, R_LAND), hipsY: 0.43 }],
+        [4 * s, { ...passing, ...legs(R_KNEE, R_PASS) }],
+        [5 * s, { ...leftLeads, ...legs(R_REACH, R_PUSH), hipsY: 0.455 }],
+        [6 * s, { ...leftLeads, ...legs(R_LAND, R_KICK), hipsY: 0.43 }],
+      ] as Key[];
+    })(),
+  },
+  crouch: {
+    loop: true,
+    keys: [
+      [0, { ...CROUCH }],
+      [2, { ...CROUCH, chest: [6.5, 0, 0], hipsY: 0.296 }],
+      [4, { ...CROUCH }],
+    ],
+  },
+  crouchWalk: {
+    loop: true,
+    keys: (() => {
+      const q = CROUCH_CYCLE / 4;
+      // arms low and a little out for balance, swinging gently against the legs
+      const arms = (l: number, r: number) => swing(l, r, -55, -55, 12);
+      return [
+        [0, { ...CROUCH_UPPER, ...legs(C_LAND, C_LEAVE, 6), ...arms(-24, -50), spine: [28, 4, 0], head: [-8, -3, 0] }],
+        [q, { ...CROUCH_UPPER, ...legs(C_UNDER, C_LIFT, 6), ...arms(-38, -38), spine: [28, 0, 0], head: [-8, 0, 0] }],
+        [2 * q, { ...CROUCH_UPPER, ...legs(C_LEAVE, C_LAND, 6), ...arms(-50, -24), spine: [28, -4, 0], head: [-8, 3, 0] }],
+        [3 * q, { ...CROUCH_UPPER, ...legs(C_LIFT, C_UNDER, 6), ...arms(-38, -38), spine: [28, 0, 0], head: [-8, 0, 0] }],
+        [4 * q, { ...CROUCH_UPPER, ...legs(C_LAND, C_LEAVE, 6), ...arms(-24, -50), spine: [28, 4, 0], head: [-8, -3, 0] }],
+      ] as Key[];
+    })(),
   },
   kneel: {
     loop: true,
@@ -608,7 +681,7 @@ export class Avatar {
 
   /** walking, bowing, or still blending from one pose to the next: the silhouette is changing */
   get moving() {
-    return this.pose === 'walk' || this.pose === 'bow' || this.pose === 'palms' || this.time < this.settleAt;
+    return STEPPING.has(this.pose) || this.pose === 'bow' || this.pose === 'palms' || this.time < this.settleAt;
   }
 
   setBowStyle(style: BowStyle) {

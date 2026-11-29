@@ -105,6 +105,10 @@ html[lang='bo'] .dock button { font-size: 12px; }
 .dock button svg { width: 24px; height: 24px; }
 .dock button span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dock button.active { color: var(--ink); }
+/* holding T: a bar fills under Prostrate; when it is full the practice starts or stops */
+.dock button[data-practice='bow']::after { content: ''; position: absolute; left: 28%; right: 28%; bottom: 3px; height: 2px; border-radius: 2px; background: var(--chant);
+  transform: scaleX(0); transform-origin: left; opacity: 0; transition: transform 0.15s, opacity 0.15s; }
+.dock button.holding::after { transform: scaleX(1); opacity: 1; transition: transform var(--hold, 0.5s) linear, opacity 0.1s; }
 
 /* ---------- toast ---------- */
 .toast { position: absolute; z-index: 13; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px); max-width: calc(100% - 32px);
@@ -171,6 +175,11 @@ html[lang='bo'] .sheet-h b { font-weight: 400; }
 html[lang='bo'] .sheet h4 { font-size: 14px; letter-spacing: 0; text-transform: none; font-weight: 400; }
 .sub { margin: 2px 4px 8px; font-size: var(--fs-s); line-height: 1.45; color: var(--mute); }
 .hint-text { margin: 8px 4px 0; font-size: var(--fs-s); line-height: 1.6; color: var(--soft); }
+/* the controls, as a game lists them: what to do on the left, the key on the right */
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; align-items: baseline; }
+.keys > :nth-child(odd) { color: var(--mute); }
+kbd { display: inline-block; min-width: 1.75em; margin: 0 1px; padding: 0 6px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 6px;
+  background: var(--fill2); font: 600 12px/1.6 var(--sans); color: var(--ink); text-align: center; }
 .seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--fill); }
 .seg button { flex: 1; min-width: 0; padding: 8px 4px; border-radius: 9px; font-size: 14.5px; color: var(--soft); white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
 .seg button[aria-pressed='true'] { background: var(--knob); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 1px 0 var(--hi); }

@@ -17,7 +17,9 @@ interface Env {
 
 const NAME_COUNT = 24;
 const COLORS = ['#bdc5ad', '#cbbdab', '#b9c8c2', '#c8bd9c', '#c9b3b8', '#b4bfd0', '#d1c3a3', '#b8c9b0'];
-const POSES = new Set(['walk', 'kneel', 'beads', 'idle']);
+const POSES = new Set(['walk', 'run', 'crouch', 'crouchWalk', 'kneel', 'beads', 'idle']);
+/** the poses a visitor moves in; moving gives up a seat */
+const STEPPING = new Set(['walk', 'run', 'crouchWalk']);
 const ACTS = new Set(['hello', 'bow', 'stand', 'bead', 'incense', 'flowers']);
 /** a point in the site, as [x, y, z] metres, or undefined if malformed */
 const point = (p: unknown): [number, number, number] | undefined =>
@@ -153,7 +155,7 @@ export class Room extends DurableObject<Env> {
         if (!finite(m.x, 40) || !finite(m.z, 40) || !finite(m.yaw, 100) || !POSES.has(m.pose)) return;
         a.lastMove = now;
         Object.assign(v, { x: m.x, z: m.z, yaw: m.yaw, pose: m.pose });
-        if (m.pose === 'walk' && v.seat !== null) {
+        if (STEPPING.has(m.pose) && v.seat !== null) {
           v.seat = null;
           this.broadcast({ type: 'seat', id: v.id, seat: null }, ws);
         }

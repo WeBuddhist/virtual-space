@@ -4,7 +4,7 @@ import type { BowStyle } from './rooms/types';
 // Presence client. Message shapes follow the observed sansatemple protocol
 // (snapshot / move / seat / leave + practice events), carried as JSON.
 
-export type NetPose = 'walk' | 'kneel' | 'beads' | 'idle';
+export type NetPose = 'walk' | 'run' | 'crouch' | 'crouchWalk' | 'kneel' | 'beads' | 'idle';
 export type Act = 'hello' | 'bow' | 'stand' | 'bead' | 'incense' | 'flowers';
 /** what an offering was and where: the flower kind, and the shower centre or incense holder */
 export interface ActDetail { item?: FlowerId; at?: [number, number, number] }

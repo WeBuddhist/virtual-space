@@ -16,7 +16,7 @@ import { buildWorld, type Cushion } from './world';
 import { loadedPhotos, photosPending } from './kit/textures';
 import { statuesPending } from './kit/statue';
 import { MERGED_LAYER, mergeStatic } from './kit/merge';
-import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, type Pose } from './avatar';
+import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose } from './avatar';
 import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Player } from './player';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
@@ -453,6 +453,27 @@ function updateDock() {
   hint.textContent = t(hint.dataset.i18n as Key);
 }
 
+// Hold T to prostrate, like a game's hold-to-act key: a bar fills under Prostrate and the
+// practice starts (or, while bowing, stops) once it is full, so a stray tap never sets it off.
+const HOLD_MS = 500;
+const bowTab = document.querySelector<HTMLElement>('[data-practice=bow]')!;
+bowTab.style.setProperty('--hold', `${HOLD_MS}ms`);
+let holdTimer = 0;
+function holdT() {
+  clearTimeout(holdTimer);
+  bowTab.classList.add('holding');
+  holdTimer = window.setTimeout(() => {
+    bowTab.classList.remove('holding');
+    // the mala or an instrument opened while the key was down: they come first
+    if (mode === 'instrument' || mode === 'beads') return;
+    mode === 'bow' ? stopBow(true) : startBow();
+  }, HOLD_MS);
+}
+function releaseT() {
+  clearTimeout(holdTimer);
+  bowTab.classList.remove('holding');
+}
+
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement)?.closest?.('input,dialog[open]')) return;
   if (e.key === 'Escape') return closeOverlays();
@@ -461,10 +482,20 @@ window.addEventListener('keydown', (e) => {
     if (e.key === '5' && mode === 'instrument') closeOverlays();
     return;
   }
-  if (e.key === '1' || e.key === 'e' || e.key === ' ') { e.preventDefault(); mode === 'bow' ? stopBow(true) : startBow(); }
+  if (e.key.toLowerCase() === 't' && !e.repeat) holdT();
+  if (e.key === '1' || e.key === 'e') mode === 'bow' ? stopBow(true) : startBow();
   if (e.key === '2') openBeads();
   if (e.key === '3') startPalms();
   if (e.key === '5') openInstruments();
+});
+window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 't') releaseT(); });
+window.addEventListener('blur', releaseT);
+// Space no longer prostrates, and it mustn't press whichever HUD button the mouse clicked
+// last either: those let go of focus after a click. A button reached with Tab keeps it, and
+// buttons in the sheets keep theirs for the dialog's own focus handling.
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest?.('button');
+  if (b && e.detail > 0 && !b.closest('dialog')) b.blur();
 });
 
 // ---- toast ---------------------------------------------------------------
@@ -624,7 +655,8 @@ function renderCount() {
 function myNetPose(): NetPose {
   if (mode === 'kneel' || mode === 'bow') return 'kneel';
   if (mode === 'beads') return 'beads';
-  return me.currentPose === 'walk' ? 'walk' : 'idle';
+  const p = me.currentPose;
+  return STEPPING.has(p) || p === 'crouch' ? (p as NetPose) : 'idle';
 }
 
 // ---- HUD -----------------------------------------------------------------
@@ -939,8 +971,11 @@ function frame() {
   }
   if (walking) {
     if (mode === 'palms' || mode === 'kneel') mode = 'free';
-    me.setPose('walk');
-  } else if (me.currentPose === 'walk') {
+    me.setPose(player.gait === 'run' ? 'run' : player.gait === 'crouch' ? 'crouchWalk' : 'walk');
+  } else if (mode === 'free' && player.gait === 'crouch') {
+    // crouching only from standing: C does nothing while seated, bowing or greeting
+    me.setPose('crouch');
+  } else if (STEPPING.has(me.currentPose) || me.currentPose === 'crouch') {
     me.setPose('idle');
   }
   if (mode === 'bow') {
@@ -964,11 +999,13 @@ function frame() {
     const dy = Math.atan2(Math.sin(r.yaw - r.avatar.root.rotation.y), Math.cos(r.yaw - r.avatar.root.rotation.y));
     r.avatar.root.rotation.y += dy * Math.min(1, dt * 10);
     let pose: Pose = 'idle';
+    const crouched = r.v.pose === 'crouch' || r.v.pose === 'crouchWalk';
     if (r.bowing) pose = 'bow';
     else if (now < r.palmsUntil) pose = 'palms';
-    else if (gap > 0.05 || r.v.pose === 'walk' && gap > 0.02) pose = 'walk';
+    else if (gap > 0.05 || STEPPING.has(r.v.pose as Pose) && gap > 0.02) pose = r.v.pose === 'run' ? 'run' : crouched ? 'crouchWalk' : 'walk';
     else if (r.v.pose === 'kneel') pose = 'kneel';
     else if (r.v.pose === 'beads') pose = 'beads';
+    else if (crouched) pose = 'crouch';
     r.avatar.setPose(pose);
     if (r.avatar.update(dt, view) && r.avatar.moving) lively = true;
     placeTag(r.v.id, r.avatar);
