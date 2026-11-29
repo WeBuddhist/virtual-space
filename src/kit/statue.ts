@@ -225,8 +225,10 @@ export function loadStatue(id: string, face: FaceStyle): Promise<THREE.Group> {
           mat.bumpScale = 2;
           mat.needsUpdate = true;
         } else if (mat.name === 'crystal') {
+          // alpha glass, not transmission, which would make the renderer draw the whole
+          // site twice a frame for the sake of one bowl (see the lotus lamps in bodhgaya/shrine.ts)
           mesh.material = new THREE.MeshPhysicalMaterial({
-            color: 0xffffff, metalness: 0, roughness: 0.04, transmission: 0.85, thickness: 0.05, ior: 1.5,
+            color: 0x7d86ab, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.72,
             iridescence: 0.6, clearcoat: 1, envMapIntensity: 1.6,
           });
         }

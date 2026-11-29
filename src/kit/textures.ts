@@ -46,7 +46,10 @@ export function loadedPhotos(): THREE.Texture[] {
 }
 
 /** put a photo texture on a material once it has loaded */
-export function photo(mat: THREE.MeshStandardMaterial, url: string, o: PhotoOptions = {}) {
+/** lit materials take the photo as colour (and optionally bump); unlit ones as colour alone */
+type PhotoMaterial = THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
+
+export function photo<M extends PhotoMaterial>(mat: M, url: string, o: PhotoOptions = {}): M {
   const key = `${url}|${o.repeat ?? ''}|${o.mirror ? 'm' : ''}|${o.bump ?? ''}`;
   let entry = texCache.get(key);
   if (!entry) {
@@ -84,9 +87,9 @@ export function photo(mat: THREE.MeshStandardMaterial, url: string, o: PhotoOpti
   return mat;
 }
 
-function assign(mat: THREE.MeshStandardMaterial, entry: { map: THREE.Texture; bump?: THREE.Texture }, o: PhotoOptions) {
+function assign(mat: PhotoMaterial, entry: { map: THREE.Texture; bump?: THREE.Texture }, o: PhotoOptions) {
   mat.map = entry.map;
-  if (o.bump && entry.bump) {
+  if (o.bump && entry.bump && 'bumpMap' in mat) {
     mat.bumpMap = entry.bump;
     mat.bumpScale = o.bump;
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { photo } from '../../../kit/textures';
+import { buildSanctumInterior } from './sanctum';
 
 const TEX = '/textures/bodhgaya/';
 
@@ -151,16 +152,8 @@ export function buildTower() {
   slab(S.x0, T.x1, -S.halfW, S.halfW, S.ceiling, T.baseH); // above the sanctum and vestibule
   mark(masses, 'tower');
   // (the vestibule and the sanctum lining stay whichever exterior is shown)
-  // the vestibule: a narrow passage from the door to the sanctum
-  const soot = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 });
-  slab(S.x1, T.x1, -S.halfW, -S.door, 0, S.ceiling, soot);
-  slab(S.x1, T.x1, S.door, S.halfW, 0, S.ceiling, soot);
-  slab(S.x1, T.x1, -S.door, S.door, S.doorH, S.ceiling, soot);
-  // dark, lamp-smoked lining inside the sanctum
-  const lining = new THREE.Mesh(new THREE.BoxGeometry(S.x1 - S.x0 - 0.04, S.ceiling - 0.04, S.halfW * 2 - 0.04), new THREE.MeshStandardMaterial({ color: 0x3b322b, roughness: 1, side: THREE.BackSide }));
-  lining.position.set((S.x0 + S.x1) / 2, S.ceiling / 2, 0);
-  lining.receiveShadow = true;
-  group.add(lining);
+  // the passage from the door, and the sanctum's lamp-lit lining: see sanctum.ts
+  group.add(buildSanctumInterior(S, T.x1));
   const exterior = group.children.length;
   const bandTex = nicheTexture(1, 8);
   const bandMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: bandTex.map, bumpMap: bandTex.bump, bumpScale: 3, roughness: 0.95 });

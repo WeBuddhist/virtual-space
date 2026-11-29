@@ -117,7 +117,9 @@ function fan() {
 /** a crystal lotus lamp on a stand */
 function lotusLamp() {
   const g = new THREE.Group();
-  const crystal = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.8, roughness: 0.05, thickness: 0.02, iridescence: 0.5, clearcoat: 1 });
+  // Alpha glass, not transmission: one transmissive material anywhere in view makes the
+  // renderer draw the whole site a second time, every frame, for a lamp a hand high.
+  const crystal = new THREE.MeshPhysicalMaterial({ color: 0x7d86ab, transparent: true, opacity: 0.72, roughness: 0.05, iridescence: 0.5, clearcoat: 1 });
   for (let row = 0; row < 2; row++) {
     for (let i = 0; i < 8; i++) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), crystal);

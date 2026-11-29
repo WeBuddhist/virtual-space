@@ -57,22 +57,25 @@ describe('sun shadow redraws', () => {
 
 describe('adaptive resolution', () => {
   /**
-   * Run a governor on a machine whose frame time depends on the step it renders at.
+   * Run a governor on a machine whose frame time depends on the step it renders at (and,
+   * for screens where frames snap to refresh intervals, on which frame it is).
    * Returns the step at every second and the times at which it changed.
    */
-  function run(frameMs: (step: number) => number, seconds: number, start = 1) {
+  function run(frameMs: (step: number, frame: number) => number, seconds: number, start = 1) {
     const g = new QualityGovernor(pixelRatioSteps(2), start);
     const perSecond: number[] = [], changes: number[] = [];
-    let t = 0;
+    let t = 0, frame = 0;
     while (t < seconds) {
-      const dt = frameMs(g.step) / 1000;
+      const dt = frameMs(g.step, frame++) / 1000;
       t += dt;
       if (g.sample(dt)) changes.push(t);
-      if (perSecond.length < Math.floor(t)) perSecond.push(g.step);
+      while (perSecond.length < Math.floor(t)) perSecond.push(g.step);
     }
     return { g, perSecond, changes };
   }
   const share = (steps: number[], step: number) => steps.filter((s) => s === step).length / steps.length;
+  /** a 120 Hz screen: frames land on 8.33 ms boundaries, so 80 fps is two quick frames and a slow one */
+  const at120 = (fps: 120 | 80 | 60) => (frame: number) => (fps === 120 ? 8.33 : fps === 60 ? 16.67 : frame % 3 === 2 ? 16.67 : 8.33);
 
   it('earns the sharpest step on a machine that holds 60 fps there', () => {
     const { g, perSecond } = run(() => 16.7, 120);
@@ -82,7 +85,7 @@ describe('adaptive resolution', () => {
   });
 
   it('goes back when the sharper step cannot hold full speed, and stops retrying so often', () => {
-    // 60 fps at 1.5x, 48 fps at 2x: the laptop the live site was tested on
+    // 60 fps at 1.5x, 48 fps at 2x
     const { g, perSecond, changes } = run((step) => (step === 0 ? 20.8 : 16.7), 600);
     expect(g.step).toBe(1);
     expect(g.pixelRatio).toBe(1.5);
@@ -94,11 +97,34 @@ describe('adaptive resolution', () => {
     for (let i = 1; i < waits.length; i++) expect(waits[i]).toBeGreaterThan(waits[i - 1] * 2);
   });
 
+  it('keeps 120 fps on a 120 Hz screen rather than a sharper picture at 80', () => {
+    // the laptop Bodh Gaya was tuned on: 120 fps at 1.5x, 80 at 2x
+    const { g, perSecond } = run((step, f) => (step === 0 ? at120(80)(f) : at120(120)(f)), 600);
+    expect(g.refresh).toBeCloseTo(1 / 120, 4);
+    expect(g.step).toBe(1);
+    expect(share(perSecond, 1)).toBeGreaterThan(0.9);
+  });
+
+  it('gives up sharpness to reach the screen\'s rate when that is all it takes', () => {
+    // a small window starts at 2x and gets 80 fps there; one step down is 120
+    const { g, perSecond } = run((step, f) => (step === 0 ? at120(80)(f) : at120(120)(f)), 300, 0);
+    expect(g.step).toBe(1);
+    expect(share(perSecond.slice(10), 1)).toBeGreaterThan(0.9);
+  });
+
+  it('keeps the sharp picture when a coarser one would not be any faster', () => {
+    // held to 80 fps by something other than resolution
+    const { g, perSecond } = run((_step, f) => at120(80)(f), 600, 0);
+    expect(g.step).toBe(0);
+    expect(share(perSecond, 0)).toBeGreaterThan(0.9);
+  });
+
   it('steps down to the coarsest, without bloom, on a machine that is slow everywhere', () => {
-    const { g } = run(() => 33, 60);
+    const { g, perSecond } = run(() => 33, 120);
     expect(g.step).toBe(3);
     expect(g.pixelRatio).toBe(1);
     expect(g.bloom).toBe(false);
+    expect(share(perSecond.slice(20), 3)).toBe(1);
   });
 
   it('settles on the step that reaches 45 fps and keeps bloom there', () => {
@@ -106,13 +132,19 @@ describe('adaptive resolution', () => {
     const { g, perSecond } = run((step) => [40, 25, 20, 15][step], 120, 0);
     expect(g.step).toBe(2);
     expect(g.bloom).toBe(true);
-    expect(share(perSecond.slice(20), 2)).toBe(1);
+    expect(share(perSecond.slice(20), 2)).toBeGreaterThan(0.9);
   });
 
   it('never changes step more than once in four seconds', () => {
-    for (const machine of [() => 33, () => 16.7, (step: number) => (step === 0 ? 20.8 : 16.7), (step: number) => [40, 25, 20, 15][step]]) {
-      const { changes } = run(machine, 300);
-      for (let i = 1; i < changes.length; i++) expect(changes[i] - changes[i - 1]).toBeGreaterThanOrEqual(4);
+    const machines: ((step: number, frame: number) => number)[] = [
+      () => 33, () => 16.7, (step) => (step === 0 ? 20.8 : 16.7), (step) => [40, 25, 20, 15][step],
+      (step, f) => (step === 0 ? at120(80)(f) : at120(120)(f)), (_s, f) => at120(80)(f),
+    ];
+    for (const machine of machines) {
+      for (const start of [0, 1]) {
+        const { changes } = run(machine, 300, start);
+        for (let i = 1; i < changes.length; i++) expect(changes[i] - changes[i - 1]).toBeGreaterThan(3.99);
+      }
     }
   });
 });

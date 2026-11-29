@@ -52,7 +52,10 @@ const roomLabel = (id: string) => {
 };
 
 // ---- renderer and world -------------------------------------------------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// No multisampling on the canvas: the scene is drawn into the composer's own targets and
+// only a full-screen quad ever reaches the canvas, so MSAA there smoothed nothing and cost
+// a four-sample resolve of every pixel, every frame.
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 // production skips shader error checks: every program compile is faster
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));

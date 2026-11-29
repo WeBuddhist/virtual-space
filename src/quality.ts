@@ -28,24 +28,36 @@ export function shadowDue(now: number, last: number, lively: boolean) {
   return now - last >= (lively ? 28 : 95);
 }
 
+/** the screen refresh rates a frame-interval estimate is snapped to */
+const REFRESH_RATES = [240, 165, 144, 120, 90, 75, 60, 50, 30];
+
 /**
- * Adaptive resolution. While frames run long it steps the render resolution down; with
- * sustained headroom it tries the next sharper step. One step at a time, a few seconds
- * apart, so it settles instead of oscillating.
+ * Adaptive resolution: frame rate first, sharpness second.
  *
- * A sharper step is on probation: headroom at 1.5x says nothing about 2x. If the step it
- * just tried cannot hold the full frame rate it goes back, and waits four times longer
- * before trying again, rather than sitting at a sharper picture that stutters.
+ * It learns the screen's refresh rate from the fastest frames it sees (a 120 Hz laptop and
+ * a 60 Hz monitor want different things), then:
+ *  - below 45 fps it steps the resolution down, as far as it takes;
+ *  - short of the screen's rate, it tries one step coarser and keeps it only if that
+ *    actually bought frames (a scene held back by something else gains nothing from it);
+ *  - holding the screen's rate, it tries one step sharper and keeps it only if the frame
+ *    rate survives. Headroom at 1.5x says nothing about 2x.
+ * A try that fails is undone, and the next one waits four times longer. One change at a
+ * time, at least four seconds apart, so it settles instead of oscillating.
  */
 export class QualityGovernor {
   /** index into `steps`: 0 is the sharpest */
   step: number;
+  /** the screen's frame interval in seconds, as far as it has been seen */
+  refresh = 1 / 30;
+  private window: number[] = [];
   private time = 0;
-  private frames = 0;
   private cooldown = 0;
-  private probation = false;
-  /** seconds of headroom wanted before trying a sharper step */
-  private patience = 8;
+  private trial: { avg: number; sharper: boolean } | null = null;
+  /** seconds to wait before the next try in each direction */
+  private waitSharper = 8;
+  private waitCoarser = 0;
+  private sinceSharper = 0;
+  private sinceCoarser = 0;
 
   constructor(readonly steps: number[], start = 0) {
     this.step = start;
@@ -57,24 +69,44 @@ export class QualityGovernor {
 
   /** feed every frame's real duration in seconds; true when the step changed */
   sample(seconds: number) {
+    this.window.push(seconds);
     this.time += seconds;
-    this.frames++;
     this.cooldown -= seconds;
+    this.sinceSharper += seconds;
+    this.sinceCoarser += seconds;
     if (this.time < 2 || this.cooldown > 0) return false;
-    const avg = this.time / this.frames;
+    const avg = this.time / this.window.length;
+    // the quicker frames are the ones that made a single refresh: snap them to a real rate
+    const quick = this.window.sort((a, b) => a - b)[Math.floor(this.window.length / 4)];
+    const rate = REFRESH_RATES.reduce((best, r) => (Math.abs(1 / r - quick) < Math.abs(1 / best - quick) ? r : best));
+    this.refresh = Math.min(this.refresh, 1 / rate);
+    this.window = [];
     this.time = 0;
-    this.frames = 0;
-    const slow = avg > 1 / 45, full = avg < 1 / 57, coarsest = this.step === this.steps.length - 1;
+
+    const last = this.steps.length - 1;
+    const trial = this.trial;
+    this.trial = null;
     let next = this.step;
-    if (this.probation && !full && !coarsest) {
+    if (trial?.sharper && avg > trial.avg * 1.05) {
+      // the sharper picture cost frames: back, and wait longer before trying again
       next = this.step + 1;
-      this.patience = Math.min(this.patience * 4, 600);
-    } else if (slow && !coarsest) next = this.step + 1;
-    else if (full && this.cooldown < -this.patience && this.step > 0) next = this.step - 1;
-    const sharper = next < this.step;
-    if (next === this.step) { this.probation = false; return false; }
+      this.waitSharper = Math.min(this.waitSharper * 4, 600);
+    } else if (trial && !trial.sharper && avg > trial.avg * 0.92) {
+      // the coarser picture bought nothing: resolution is not what holds this scene back
+      next = this.step - 1;
+      this.waitCoarser = Math.min(Math.max(this.waitCoarser, 8) * 4, 600);
+    } else if (avg > 1 / 45 && this.step < last) {
+      next = this.step + 1;
+    } else if (avg > this.refresh * 1.2 && this.step < last && this.sinceCoarser > this.waitCoarser) {
+      next = this.step + 1;
+      this.trial = { avg, sharper: false };
+    } else if (avg < this.refresh * 1.06 && avg <= 1 / 45 && this.step > 0 && this.sinceSharper > this.waitSharper) {
+      next = this.step - 1;
+      this.trial = { avg, sharper: true };
+    }
+    if (next === this.step) return false;
+    if (next < this.step) this.sinceSharper = 0; else this.sinceCoarser = 0;
     this.step = next;
-    this.probation = sharper;
     this.cooldown = 4;
     return true;
   }
