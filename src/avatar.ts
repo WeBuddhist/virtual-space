@@ -1,18 +1,30 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BowStyle } from './rooms/types';
+import type { DressId, Who } from '../shared/looks';
+import { APRON_STRIPES, PARTS, dressFor, type Colour, type Dress, type Part } from './dress';
 
-// A skinned child-monk avatar built in code: one smooth body on a 17-bone skeleton,
+// A skinned child-sized avatar built in code: one smooth body on a 17-bone skeleton,
 // animated by eased keyframe clips (an AnimationMixer with crossfades) plus a small
-// procedural layer (breathing, head turn). Faces +z; its own left is +x.
+// procedural layer (breathing, head turn). Faces +z; its own left is +x. A shaven monk by
+// default; a man or a woman otherwise, in any of the dresses in dress.ts.
 
 export type Pose = 'idle' | 'walk' | 'run' | 'crouch' | 'crouchWalk' | 'jump' | 'kneel' | 'beads' | 'palms' | 'bow';
 /** the poses the avatar steps in: walking, running (Shift) and walking crouched (C) */
 export const STEPPING: ReadonlySet<Pose> = new Set<Pose>(['walk', 'run', 'crouchWalk']);
 
-/** appearance knobs; the avatar picker edits these */
-export interface Look { robe: number; shirt: number; skin: number }
-export const DEFAULT_LOOK: Look = { robe: 0x7a1f22, shirt: 0xd9a12b, skin: 0xd8a47c };
+/** appearance: who and what they wear (the dress panel edits these), and their skin */
+export interface Look {
+  who?: Who;
+  dress?: DressId;
+  skin: number;
+  /** the robe's colour over the dress's own, for residents and pilgrims in their tradition's colours */
+  robe?: number;
+  /** the shirt's colour over the dress's own */
+  shirt?: number;
+}
+export const DEFAULT_LOOK: Look = { who: 'monk', dress: 'tibetan', skin: 0xd8a47c };
+export { PARTS };
 
 export type BoneName =
   | 'hips' | 'spine' | 'chest' | 'neck' | 'head'
@@ -321,9 +333,9 @@ const clips = () => (clipCache ??= new Map(Object.entries(CLIPS).map(([n, c]) =>
 // ---- the body ------------------------------------------------------------------------
 
 export interface Piece {
-  geo: THREE.BufferGeometry; mat: 'skin' | 'robe' | 'shirt' | 'dark'; bones: BoneName[];
-  /** set on the cloth pieces, which the tests look up by name */
-  name?: 'torso' | 'shawl' | 'skirt' | 'hem';
+  geo: THREE.BufferGeometry; mat: Part; bones: BoneName[];
+  /** set on the cloth and hair pieces, which the tests look up by name */
+  name?: 'torso' | 'shawl' | 'skirt' | 'hem' | 'pelvis' | 'hair' | 'braid' | 'apron';
   /** settles flat over the legs when lying down */
   drape?: boolean;
   /** above this height the piece is tied to the hips alone, like a waistband (blends in over 10 cm below) */
@@ -443,7 +455,45 @@ function addProneShape(geo: THREE.BufferGeometry, drape: boolean) {
   return geo;
 }
 
-function bodyPieces(seg: Map<BoneName, [THREE.Vector3, THREE.Vector3]>): Piece[] {
+/**
+ * Hair: a shell 13 mm over the scalp, cut along a hairline that sits high at the brow and
+ * low at the nape. Short, it stops above the ears; long, it covers them and the nape.
+ */
+function hairShell(long: boolean) {
+  // fine enough that the cut reads as a line, not a staircase
+  const shell = new THREE.SphereGeometry(0.213, 72, 44).toNonIndexed();
+  shell.scale(1, 0.97, 0.95);
+  const pos = shell.attributes.position, nor = shell.attributes.normal;
+  const keptPos: number[] = [], keptNor: number[] = [];
+  for (let t = 0; t < pos.count; t += 3) {
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < 3; k++) { x += pos.getX(t + k) / 3; y += pos.getY(t + k) / 3; z += pos.getZ(t + k) / 3; }
+    // 1 over the face, 0 at the back of the head
+    const front = (1 + Math.cos(Math.atan2(x, z))) / 2;
+    const line = long ? -0.16 + 0.245 * front ** 1.6 : -0.1 + 0.185 * front;
+    if (y < line) continue;
+    for (let k = 0; k < 3; k++) {
+      keptPos.push(pos.getX(t + k), pos.getY(t + k), pos.getZ(t + k));
+      keptNor.push(nor.getX(t + k), nor.getY(t + k), nor.getZ(t + k));
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(keptPos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(keptNor, 3));
+  g.translate(0, 0.99, 0);
+  return g;
+}
+
+/** the skirt's radius at a height, from its lathe profile */
+function radiusAt(profile: THREE.Vector2[], y: number) {
+  for (let k = 0; k < profile.length - 1; k++) {
+    const a = profile[k], b = profile[k + 1];
+    if (y <= a.y && y >= b.y) return a.x + (b.x - a.x) * ((a.y - y) / (a.y - b.y));
+  }
+  return y > profile[0].y ? profile[0].x : profile[profile.length - 1].x;
+}
+
+function bodyPieces(seg: Map<BoneName, [THREE.Vector3, THREE.Vector3]>, who: Who, dress: Dress): Piece[] {
   const P: Piece[] = [];
   const add = (geo: THREE.BufferGeometry, mat: Piece['mat'], bones: BoneName[]) => P.push({ geo: clean(geo), mat, bones });
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -473,16 +523,35 @@ function bodyPieces(seg: Map<BoneName, [THREE.Vector3, THREE.Vector3]>): Piece[]
   const neck = new THREE.CylinderGeometry(0.052, 0.058, 0.12, 16, 3, true);
   neck.translate(0, 0.83, 0.005);
   add(neck, 'skin', ['chest', 'neck', 'head']);
+  // a monk is shaven; a man has short hair, a woman long hair in a braid down her back
+  if (who !== 'monk') P.push({ name: 'hair', geo: hairShell(who === 'woman'), mat: 'hair', bones: ['head'] });
+  if (who === 'woman') {
+    // a bob falling round the sides and back to the chin, open over the face
+    const bob = new THREE.LatheGeometry([
+      new THREE.Vector2(0.216, 0.975), new THREE.Vector2(0.21, 0.93), new THREE.Vector2(0.197, 0.885), new THREE.Vector2(0.183, 0.85), new THREE.Vector2(0.176, 0.835),
+    ], 40, Math.PI * 0.29, Math.PI * 1.42);
+    bob.scale(1, 1, 0.95);
+    P.push({ name: 'hair', geo: clean(bob), mat: 'hair', bones: ['head'] });
+    const braid = along(new THREE.CapsuleGeometry(0.036, 0.26, 6, 12), V(0, 0.93, -0.205), V(0, 0.64, -0.18));
+    P.push({ name: 'braid', geo: clean(braid), mat: 'hair', bones: ['head', 'neck', 'chest'] });
+    // lashes flicking up at the outer corner of each eye
+    for (const s of [-1, 1]) {
+      const lash = new THREE.CapsuleGeometry(0.005, 0.016, 3, 6);
+      lash.rotateZ(-s * 1.0);
+      lash.translate(s * 0.087, 1.012, 0.17);
+      add(lash, 'dark', ['head']);
+    }
+  }
 
-  // torso: the saffron dhonka (sleeveless shirt)
+  // torso: the shirt (a saffron dhonka on the monk), bare skin where the dress leaves it so
   const torsoProfile = [V(0.05, 0.815, 0), V(0.115, 0.8, 0), V(0.15, 0.76, 0), V(0.152, 0.68, 0), V(0.142, 0.58, 0), V(0.14, 0.5, 0), V(0.15, 0.44, 0)]
     .map((v) => new THREE.Vector2(v.x, v.y));
   const torso = new THREE.LatheGeometry(torsoProfile, 32);
   torso.scale(1, 1, 0.78);
   const torsoBones: BoneName[] = ['hips', 'spine', 'chest', 'upperArmL', 'upperArmR'];
-  P.push({ name: 'torso', geo: clean(torso), mat: 'shirt', bones: torsoBones, shoulders: true });
+  P.push({ name: 'torso', geo: clean(torso), mat: 'top', bones: torsoBones, shoulders: true });
 
-  // the maroon zen: a shawl wrapped over the left shoulder and around the torso
+  // the wrap (the monk's maroon zen, a kesa, a sabai): a shawl over the left shoulder and around the torso
   // It lies 12 mm over the shirt, from the waist up to a diagonal that climbs from the right
   // hip to the left shoulder. Each column of the mesh ends exactly on that line, so the
   // edge is a clean fold rather than a row of triangle tips.
@@ -513,14 +582,54 @@ function bodyPieces(seg: Map<BoneName, [THREE.Vector3, THREE.Vector3]>): Piece[]
   shawlGeo.setIndex(shawlIdx);
   shawlGeo.computeVertexNormals();
   // skinned exactly like the shirt beneath, so the two move as one
-  P.push({ name: 'shawl', geo: clean(shawlGeo), mat: 'robe', bones: torsoBones, shoulders: true });
+  if (dress.shawl) P.push({ name: 'shawl', geo: clean(shawlGeo), mat: 'wrap', bones: torsoBones, shoulders: true });
 
-  // the maroon shamthab skirt, from the waist to the ankles, following the legs
+  // the skirt (the monk's maroon shamthab), from the waist to the ankles, following the legs
   const skirtProfile = [new THREE.Vector2(0.153, 0.5), new THREE.Vector2(0.158, 0.42), new THREE.Vector2(0.17, 0.3), new THREE.Vector2(0.185, 0.15), new THREE.Vector2(0.2, 0.05), new THREE.Vector2(0.196, 0.035)];
   const skirt = new THREE.LatheGeometry(skirtProfile, 36);
   skirt.scale(1, 1, 0.85);
   const skirtBones: BoneName[] = ['hips', 'thighL', 'thighR', 'shinL', 'shinR'];
-  P.push({ name: 'skirt', geo: clean(skirt), mat: 'robe', bones: skirtBones, drape: true, waist: 0.46 });
+  const skirted = dress.legs === 'skirt';
+  if (skirted) P.push({ name: 'skirt', geo: clean(skirt), mat: 'lower', bones: skirtBones, drape: true, waist: 0.46 });
+  else {
+    // trousers: the seat, tied at the waist like the skirt. It stays inside the shirt down to
+    // the hem (0.44 m) and only then fills out, so the shirt hangs over the waistband.
+    const seat = new THREE.LatheGeometry([
+      new THREE.Vector2(0.128, 0.5), new THREE.Vector2(0.134, 0.46), new THREE.Vector2(0.14, 0.44), new THREE.Vector2(0.15, 0.415),
+      new THREE.Vector2(0.135, 0.385), new THREE.Vector2(0.07, 0.362), new THREE.Vector2(0.001, 0.356),
+    ], 32);
+    seat.scale(1, 1, 0.76);
+    P.push({ name: 'pelvis', geo: clean(seat), mat: 'lower', bones: skirtBones, waist: 0.46 });
+  }
+  if (dress.sash) {
+    const sash = new THREE.LatheGeometry([
+      new THREE.Vector2(0.158, 0.51), new THREE.Vector2(0.166, 0.5), new THREE.Vector2(0.168, 0.47), new THREE.Vector2(0.164, 0.45), new THREE.Vector2(0.157, 0.44),
+    ], 36);
+    sash.scale(1, 1, 0.85);
+    P.push({ geo: clean(sash), mat: 'accent', bones: skirtBones, waist: 0.46 });
+  }
+  if (dress.apron && skirted) {
+    // a Tibetan pangden: horizontal stripes down the front, just over the skirt and moving with it
+    const STRIPES = 8, COLS = 8, TOP = 0.47, BOTTOM = 0.1, HALF = 0.105;
+    const at = (x: number, y: number) => new THREE.Vector3(x, y, Math.sqrt(Math.max(0, radiusAt(skirtProfile, y) ** 2 - x * x)) * 0.85 + 0.007);
+    for (let s = 0; s < STRIPES; s++) {
+      const y0 = TOP + (BOTTOM - TOP) * (s / STRIPES), y1 = TOP + (BOTTOM - TOP) * ((s + 1) / STRIPES);
+      const pts: number[] = [], idx: number[] = [];
+      for (let r = 0; r <= 2; r++) for (let c = 0; c <= COLS; c++) {
+        const p = at(-HALF + (2 * HALF * c) / COLS, y0 + (y1 - y0) * (r / 2));
+        pts.push(p.x, p.y, p.z);
+      }
+      for (let r = 0; r < 2; r++) for (let c = 0; c < COLS; c++) {
+        const a = r * (COLS + 1) + c, b = a + COLS + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+      const band = new THREE.BufferGeometry();
+      band.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      band.setIndex(idx);
+      band.computeVertexNormals();
+      P.push({ name: 'apron', geo: clean(band), mat: APRON_STRIPES[s % APRON_STRIPES.length], bones: skirtBones, drape: true, waist: 0.46 });
+    }
+  }
   // the hem is closed underneath, so no pose ever looks up into a hollow robe
   const hem = skirtProfile[skirtProfile.length - 1];
   const capPos: number[] = [];
@@ -537,67 +646,87 @@ function bodyPieces(seg: Map<BoneName, [THREE.Vector3, THREE.Vector3]>): Piece[]
   const cap = new THREE.BufferGeometry();
   cap.setAttribute('position', new THREE.Float32BufferAttribute(capPos, 3));
   cap.setAttribute('normal', new THREE.Float32BufferAttribute(capPos.map((_, i) => (i % 3 === 1 ? -1 : 0)), 3));
-  P.push({ name: 'hem', geo: cap, mat: 'robe', bones: skirtBones, drape: true });
+  if (skirted) P.push({ name: 'hem', geo: cap, mat: 'lower', bones: skirtBones, drape: true });
 
-  // arms: the left upper arm under the shawl, the rest bare
+  // arms, each part covered as the dress says (the monk: the left upper arm under the shawl, the rest bare)
   for (const [side, s] of [['L', 1], ['R', -1]] as const) {
     const [sa, sb] = seg.get(`upperArm${side}`)!;
     const [fa, fb] = seg.get(`foreArm${side}`)!;
+    const [upperCover, foreCover] = side === 'L' ? [dress.arms[0], dress.arms[2]] : [dress.arms[1], dress.arms[3]];
     const upper = along(new THREE.CapsuleGeometry(0.044, sa.distanceTo(sb), 6, 14), sa, sb);
-    add(upper, side === 'L' ? 'robe' : 'skin', ['chest', `shoulder${side}`, `upperArm${side}`, `foreArm${side}`]);
+    add(upper, upperCover, ['chest', `shoulder${side}`, `upperArm${side}`, `foreArm${side}`]);
     const fore = along(new THREE.CapsuleGeometry(0.037, fa.distanceTo(fb), 6, 14), fa, fb);
-    add(fore, 'skin', [`upperArm${side}`, `foreArm${side}`, `hand${side}`]);
+    add(fore, foreCover, [`upperArm${side}`, `foreArm${side}`, `hand${side}`]);
     const hand = new THREE.SphereGeometry(0.042, 14, 10);
     hand.scale(0.75, 1.35, 0.55);
     hand.translate(fb.x + s * 0.002, fb.y - 0.045, fb.z);
     add(hand, 'skin', [`foreArm${side}`, `hand${side}`]);
-    // legs (seen when kneeling) and feet
+    // legs (the trousers' legs, or seen under a skirt when kneeling) and feet
     const [ta, tb] = seg.get(`thigh${side}`)!;
     const [ka, kb] = seg.get(`shin${side}`)!;
-    add(along(new THREE.CapsuleGeometry(0.058, ta.distanceTo(tb), 6, 14), ta, tb), 'robe', ['hips', `thigh${side}`, `shin${side}`]);
-    add(along(new THREE.CapsuleGeometry(0.05, ka.distanceTo(kb), 6, 14), ka, kb), 'robe', [`thigh${side}`, `shin${side}`, `foot${side}`]);
+    add(along(new THREE.CapsuleGeometry(0.058, ta.distanceTo(tb), 6, 14), ta, tb), 'lower', ['hips', `thigh${side}`, `shin${side}`]);
+    add(along(new THREE.CapsuleGeometry(0.05, ka.distanceTo(kb), 6, 14), ka, kb), 'lower', [`thigh${side}`, `shin${side}`, `foot${side}`]);
     const foot = new THREE.SphereGeometry(0.045, 14, 10);
     foot.scale(0.85, 0.55, 1.6);
     foot.translate(kb.x, kb.y - 0.005, kb.z + 0.035);
-    add(foot, 'dark', [`shin${side}`, `foot${side}`]);
+    add(foot, 'feet', [`shin${side}`, `foot${side}`]);
   }
   return P;
 }
 
 // ---- the avatar ------------------------------------------------------------------------
 
-// One body for every avatar: all the pieces merged into a single skinned geometry, each
-// vertex tagged with the part it belongs to. One material then colours the parts from a
-// four-entry palette, so an avatar is a single draw call (and one more in the shadow pass)
-// instead of four of each.
-export const PARTS = ['skin', 'robe', 'shirt', 'dark'] as const;
-const PART_ROUGHNESS = [0.65, 0.92, 0.85, 0.45];
+// One body per who and dress, shared by every avatar wearing it: all the pieces merged into
+// a single skinned geometry, each vertex tagged with the part it belongs to. One material
+// then colours the parts from a palette, so an avatar is a single draw call (and one more in
+// the shadow pass) whatever it wears.
+const PART_ROUGHNESS: Record<Part, number> = { skin: 0.65, dark: 0.45, hair: 0.75, top: 0.85, wrap: 0.92, lower: 0.9, sleeve: 0.7, feet: 0.6, accent: 0.55 };
 const DARK = 0x241a16;
-let bodyCache: THREE.BufferGeometry | null = null;
-/** the body's pieces, each skinned, tagged with its part and given its lying-down shape */
-export function bodyParts(seg = segments(buildSkeleton())) {
-  return bodyPieces(seg).map((p) => {
+const HAIR = 0x2b1d16;
+const lookOf = (look: Look) => ({ who: look.who ?? 'monk', dress: look.dress ?? 'tibetan' });
+const bodyCache = new Map<string, THREE.BufferGeometry>();
+/** the body's pieces for who and dress, each skinned, tagged with its part and given its lying-down shape */
+export function bodyParts(who: Who = 'monk', dress: DressId = 'tibetan', seg = segments(buildSkeleton())) {
+  return bodyPieces(seg, who, dressFor(dress, who)).map((p) => {
     addProneShape(p.geo, !!p.drape);
     p.geo.setAttribute('part', new THREE.Float32BufferAttribute(new Float32Array(p.geo.attributes.position.count).fill(PARTS.indexOf(p.mat)), 1));
     skin(p, seg);
     return p;
   });
 }
-function bodyGeometry(seg: Map<BoneName, [THREE.Vector3, THREE.Vector3]>) {
+function bodyGeometry(look: Look) {
+  const { who, dress } = lookOf(look);
+  const key = `${who}/${dress}`;
+  let g = bodyCache.get(key);
   // welded afterwards: skinning runs per vertex, and unwelded triangles carry five times as many
-  return (bodyCache ??= mergeVertices(mergeGeometries(bodyParts(seg).map((p) => p.geo))!));
+  if (!g) bodyCache.set(key, (g = mergeVertices(mergeGeometries(bodyParts(who, dress).map((p) => p.geo))!)));
+  return g;
 }
 
-function bodyMaterial(look: Look) {
+/** the colour of each part, in PARTS order */
+export function paletteOf(look: Look): number[] {
+  const { who, dress } = lookOf(look);
+  const d = dressFor(dress, who);
+  const c = (x: Colour) => (x === 'skin' ? look.skin : x);
+  const by: Record<Part, number> = {
+    skin: look.skin, dark: DARK, hair: HAIR,
+    top: look.shirt ?? c(d.top), wrap: look.robe ?? c(d.wrap), lower: look.robe ?? c(d.lower),
+    sleeve: c(d.sleeve), feet: c(d.feet), accent: c(d.accent),
+  };
+  return PARTS.map((p) => by[p]);
+}
+
+function bodyMaterial(palette: THREE.Color[]) {
   // double-sided for the shawl, which is an open sheet
   const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
-  const palette = [look.skin, look.robe, look.shirt, DARK].map((c) => new THREE.Color(c));
+  const n = PARTS.length;
   mat.onBeforeCompile = (shader) => {
+    // the palette's colours are this avatar's own: changing them recolours it at once
     shader.uniforms.uPalette = { value: palette };
-    shader.uniforms.uRough = { value: PART_ROUGHNESS };
+    shader.uniforms.uRough = { value: PARTS.map((p) => PART_ROUGHNESS[p]) };
     shader.vertexShader = 'attribute float part;\nvarying float vPart;\n'
       + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPart = part;');
-    shader.fragmentShader = 'uniform vec3 uPalette[4];\nuniform float uRough[4];\nvarying float vPart;\n'
+    shader.fragmentShader = `uniform vec3 uPalette[${n}];\nuniform float uRough[${n}];\nvarying float vPart;\n`
       + shader.fragmentShader
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = uPalette[int(vPart + 0.5)];')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = uRough[int(vPart + 0.5)];');
@@ -635,6 +764,8 @@ export class Avatar {
   private bowStyle: BowStyle = 'tibetan-prostration';
   private time = 0;
   private body: THREE.SkinnedMesh;
+  private palette: THREE.Color[];
+  private _look: Look;
   private up = new THREE.Vector3();
   private reach = new THREE.Sphere();
   /** animation time not yet played, while ticking slowly */
@@ -650,9 +781,11 @@ export class Avatar {
     const hips = this.bones.get('hips')!;
     this.root.add(hips);
     // world matrices must be current before the skeleton computes its bind inverses
-    const seg = segments(this.bones);
+    segments(this.bones);
     const skeleton = new THREE.Skeleton(BONES.map((b) => this.bones.get(b)!));
-    this.body = new THREE.SkinnedMesh(bodyGeometry(seg), bodyMaterial(look));
+    this._look = look;
+    this.palette = paletteOf(look).map((c) => new THREE.Color(c));
+    this.body = new THREE.SkinnedMesh(bodyGeometry(look), bodyMaterial(this.palette));
     this.body.castShadow = true;
     // skinned meshes are otherwise culled by their bind pose; this sphere holds every pose
     this.body.boundingSphere = REACH;
@@ -688,6 +821,14 @@ export class Avatar {
   }
 
   get currentPose() { return this.pose; }
+  get look(): Look { return this._look; }
+
+  /** change who this is or what they wear, in place: the body swaps and recolours, the pose carries on */
+  setLook(look: Look) {
+    this._look = look;
+    this.body.geometry = bodyGeometry(look);
+    paletteOf(look).forEach((c, i) => this.palette[i].setHex(c));
+  }
 
   /** walking, bowing, or still blending from one pose to the next: the silhouette is changing */
   get moving() {

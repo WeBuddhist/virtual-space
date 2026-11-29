@@ -43,6 +43,7 @@ A single Worker (`worker/index.ts`, config in `wrangler.jsonc`) serves the built
 | Sound settings: ambient / effects / chanting volume, background playback | ✅ |
 | Visitors list, exit screen, hidden-tab rest screen | ✅ |
 | English ⇄ Tibetan UI | ✅ (Tibetan needs native review) |
+| Dress panel (button at the left side): monk (default), man or woman; Tibetan, Theravada or Zen robes, jeans, Tibetan chuba or temple white; remembered and seen by everyone | ✅ |
 | Incense queue, offering box/donations, visit-token resume, regional sharding | ⏳ not yet |
 
 Keys: `WASD`/arrows walk · hold `Shift` run · hold `C` crouch · `Space` jump · hold `T` prostrate (hold again to stop; `1`/`E` toggle it at once) · `2` mala · `3` palms · `5` wood fish · `Esc` close.
@@ -52,7 +53,10 @@ Keys: `WASD`/arrows walk · hold `Shift` run · hold `C` crouch · `Space` jump 
 ```
 src/temple.ts    one temple definition: hall, statues, audio, service times, zone
 src/world.ts     procedural scene + day/night
-src/avatar.ts    avatar rig and poses (Look = appearance knobs for phase 2)
+src/avatar.ts    avatar rig, poses and body (Look = who, dress and skin)
+src/dress.ts     what the avatar can wear: each dress's pieces and colours
+src/wardrobe.ts  the dress panel at the side
+shared/looks.ts  the who and dress ids the client and Worker share
 src/player.ts    input, camera, movement, collisions
 src/net.ts       presence client
 src/audio.ts     Web Audio synthesis (wind, birds, bowl, wood fish, mala, chant)

@@ -19,6 +19,8 @@ import { MERGED_LAYER, mergeStatic } from './kit/merge';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose } from './avatar';
 import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Hop, Player } from './player';
+import { savedChoice, wardrobe } from './wardrobe';
+import { isDress, isWho, type DressId } from '../shared/looks';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
 import { AudioEngine, type Bus } from './audio';
 import { InstrumentStage, Mala } from './overlays';
@@ -85,7 +87,8 @@ const offerings = new Offerings(world.scene, world.groundHeight, world.site.shri
 const scene = world.scene;
 // draws Gaussian-splat objects (such as the Bodh Gaya image) within the normal scene render
 scene.add(new SparkRenderer({ renderer }));
-const me = new Avatar();
+// a monk unless this visitor chose otherwise last time (the dress panel)
+const me = new Avatar({ ...DEFAULT_LOOK, ...savedChoice() });
 me.root.position.copy(world.site.spawn).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0, Math.random()));
 scene.add(me.root);
 
@@ -140,6 +143,46 @@ player.onEyes = (on) => {
   $('btn-eyes').setAttribute('aria-pressed', String(on));
 };
 $('btn-eyes').addEventListener('click', () => player.setEyes(!player.eyes));
+
+// ---- the dress panel -----------------------------------------------------
+// While it is open the camera comes round to the front, like a game's character screen, and
+// the view shifts so the avatar stands in the space beside the panel (or above it on a phone).
+const wardrobePanel = $('wardrobe');
+let camBeforeDressing: { yaw: number; pitch: number; dist: number; eyes: boolean } | null = null;
+/** on a phone the panel is a sheet across the bottom rather than a column at the side */
+const dressingSheet = () => wardrobePanel.offsetWidth > innerWidth * 0.8;
+function frameForDressing() {
+  if (wardrobePanel.hidden) return camera.clearViewOffset();
+  const w = innerWidth, h = innerHeight;
+  // over a sheet, the head sits a third of the way down the space above it, so the feet clear it too
+  if (dressingSheet()) camera.setViewOffset(w, h, 0, h / 2 - wardrobePanel.offsetTop * 0.33, w, h);
+  else camera.setViewOffset(w, h, -(wardrobePanel.offsetLeft + wardrobePanel.offsetWidth) / 2, 0, w, h);
+}
+const TRADITION_ROBES: Record<string, DressId> = { theravada: 'theravada', mahayana: 'zen' };
+const dressing = wardrobe({
+  panel: wardrobePanel,
+  button: $('btn-dress'),
+  initial: { who: me.look.who!, dress: me.look.dress! },
+  monkDress: TRADITION_ROBES[temple.tradition] ?? 'tibetan',
+  onChange: (c) => {
+    me.setLook({ ...me.look, ...c });
+    net?.look(c.who, c.dress);
+  },
+  onToggle: (open) => {
+    if (open) {
+      camBeforeDressing = { yaw: player.camYaw, pitch: player.camPitch, dist: player.camDist, eyes: player.eyes };
+      player.setEyes(false);
+      player.camYaw = player.yaw; // in front of the avatar, looking at it
+      player.camPitch = 0.12;
+      player.camDist = dressingSheet() ? 3.2 : 2.5;
+    } else if (camBeforeDressing) {
+      Object.assign(player, { camYaw: camBeforeDressing.yaw, camPitch: camBeforeDressing.pitch, camDist: camBeforeDressing.dist });
+      if (camBeforeDressing.eyes) player.setEyes(true);
+      camBeforeDressing = null;
+    }
+    frameForDressing();
+  },
+});
 if (import.meta.env.DEV) Object.assign(window, { __ritro: { player, me, world, camera, offerings, audio, renderer } });
 
 function leavePractice() {
@@ -484,7 +527,7 @@ function jump() {
 
 window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement)?.closest?.('input,dialog[open]')) return;
-  if (e.key === 'Escape') return closeOverlays();
+  if (e.key === 'Escape') return dressing.open ? dressing.close() : closeOverlays();
   if (mode === 'instrument' || mode === 'beads') {
     if (e.key === '2' && mode === 'beads') closeOverlays();
     if (e.key === '5' && mode === 'instrument') closeOverlays();
@@ -565,9 +608,16 @@ const residentAvatars = RESIDENTS.map((r, i) => {
   return a;
 });
 
+/** a visitor's look as sent, checked: anything unknown is the monk */
+const lookOf = (v: { who?: unknown; dress?: unknown }) => ({
+  ...DEFAULT_LOOK,
+  who: isWho(v.who) ? v.who : DEFAULT_LOOK.who,
+  dress: isDress(v.dress) ? v.dress : DEFAULT_LOOK.dress,
+});
+
 function addRemote(v: Visitor) {
   if (v.id === net?.selfId || remotes.has(v.id)) return;
-  const avatar = new Avatar();
+  const avatar = new Avatar(lookOf(v));
   avatar.root.position.set(v.x, world.groundHeight(v.x, v.z), v.z);
   avatar.root.rotation.y = v.yaw;
   scene.add(avatar.root);
@@ -590,7 +640,7 @@ let net: Net | null = null;
 function connect() {
   net?.close();
   for (const id of [...remotes.keys()]) removeRemote(id);
-  net = new Net(room, { onMessage, onStatus });
+  net = new Net(room, { onMessage, onStatus }, dressing.choice);
   net.connect();
   $('room-number').textContent = String(parseRoom(room)!.n);
   const url = new URL(location.href);
@@ -648,6 +698,14 @@ function onMessage(m: ServerMsg) {
     case 'seat': {
       const r = remotes.get(m.id);
       if (r) r.v.seat = m.seat;
+      break;
+    }
+    case 'look': {
+      const r = remotes.get(m.id);
+      if (!r) break;
+      const look = lookOf(m);
+      Object.assign(r.v, { who: look.who, dress: look.dress });
+      r.avatar.setLook(look);
       break;
     }
     case 'seat-granted':
@@ -902,6 +960,7 @@ function resize() {
   bloom.resolution.set(w / 2, h / 2);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  frameForDressing();
 }
 addEventListener('resize', resize);
 resize();

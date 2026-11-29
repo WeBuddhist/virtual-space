@@ -4,6 +4,7 @@
 // seat reservations, and practice events relayed to everyone in the room.
 import { DurableObject } from 'cloudflare:workers';
 import { isFlower } from '../shared/offerings';
+import { isDress, isWho } from '../shared/looks';
 import { ALL_ROOM_IDS, ROOM_CAPACITY as CAPACITY, SEATING, parseRoom } from '../shared/rooms';
 
 interface Env {
@@ -34,6 +35,8 @@ interface Visitor {
   id: string; name: number; color: string;
   x: number; z: number; yaw: number;
   pose: string; seat: number | null;
+  /** who they are and what they wear, from the dress panel (absent on sockets that predate it: a monk) */
+  who?: string; dress?: string;
   /** proximity voice: 0 off, 1 listening (sound on), 2 speaking (mic live) */
   voice?: 0 | 1 | 2;
 }
@@ -115,7 +118,9 @@ export class Room extends DurableObject<Env> {
   }
 
   async fetch(req: Request): Promise<Response> {
-    const room = new URL(req.url).searchParams.get('room') ?? DEFAULT_ROOM;
+    const params = new URL(req.url).searchParams;
+    const room = params.get('room') ?? DEFAULT_ROOM;
+    const who = params.get('who'), dress = params.get('dress');
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     const others = this.sockets();
@@ -131,6 +136,8 @@ export class Room extends DurableObject<Env> {
       x: (Math.random() - 0.5) * 1.6, z: 7 + Math.random(), yaw: Math.PI,
       pose: 'idle',
       seat: null,
+      who: isWho(who) ? who : 'monk',
+      dress: isDress(dress) ? dress : 'tibetan',
     };
     server.serializeAttachment({ room, v, lastMove: 0, joined: Date.now() } satisfies Attachment);
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS);
@@ -163,6 +170,13 @@ export class Room extends DurableObject<Env> {
         this.broadcast({ type: 'move', id: v.id, x: v.x, z: v.z, yaw: v.yaw, pose: v.pose }, ws);
         break;
       }
+      case 'look':
+        // a change of dress: kept with the visitor for newcomers' snapshots, and shown to everyone now
+        if (!isWho(m.who) || !isDress(m.dress) || (m.who === v.who && m.dress === v.dress)) break;
+        Object.assign(v, { who: m.who, dress: m.dress });
+        ws.serializeAttachment(a);
+        this.broadcast({ type: 'look', id: v.id, who: v.who, dress: v.dress }, ws);
+        break;
       case 'act':
         if (ACTS.has(m.act)) {
           this.broadcast({

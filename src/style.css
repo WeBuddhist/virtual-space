@@ -156,6 +156,36 @@ html[lang='bo'] .dock button { font-size: 12px; }
 @keyframes m-thump { 25% { transform: scale(0.97); } 55% { transform: scale(1.015); } }
 @keyframes m-strike { 30% { transform: rotate(-14deg) translateX(-6px); } }
 
+/* ---------- the dress panel: a button at the side opens it, the temple stays in view ---------- */
+.side-btn { position: absolute; z-index: 10; left: calc(10px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; padding: 10px 4px 8px; border-radius: 22px;
+  font-size: 11.5px; color: var(--soft); animation: fade 0.6s; transition: color 0.2s, background-color 0.2s; }
+html[lang='bo'] .side-btn { font-size: 13px; }
+.side-btn svg { width: 24px; height: 24px; }
+.side-btn:hover { color: var(--ink); }
+.side-btn[aria-expanded='true'] { color: var(--chant); }
+.wardrobe { position: absolute; z-index: 11; top: calc(64px + env(safe-area-inset-top)); bottom: calc(86px + env(safe-area-inset-bottom)); left: calc(80px + env(safe-area-inset-left));
+  width: 330px; padding: 0 18px 18px; border-radius: 26px; color: var(--ink); overflow-y: auto; overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--bg2) 93%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 0.5px var(--rim), 0 24px 60px -18px rgba(0, 0, 0, 0.75); animation: slide-in 0.45s var(--ease); }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-20px); } }
+.wardrobe .sheet-h::before { display: none; }
+.dress { width: 100%; justify-content: flex-start; text-align: left; transition: background-color 0.2s; }
+.dress:hover { background: var(--fill2); }
+.dress[aria-pressed='true'] { background: var(--lens); }
+.dress .two-line { flex: 1; min-width: 0; }
+.dress .tick { flex: none; width: 18px; height: 18px; color: var(--chant); stroke-width: 2.2; opacity: 0; }
+.dress[aria-pressed='true'] .tick { opacity: 1; }
+/* a fixed width, so the names line up whether a dress shows two colours or three */
+.swatch { flex: none; display: flex; width: 50px; padding-left: 6px; }
+.swatch i { width: 18px; height: 18px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--bg2), inset 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
+/* phones: the panel is a sheet over the lower half, the monk in view above it */
+@media (max-width: 640px) {
+  .side-btn { top: auto; bottom: calc(92px + env(safe-area-inset-bottom)); transform: none; width: 54px; padding: 8px 4px 6px; }
+  .wardrobe { top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-height: 50%; border-radius: 30px; animation: sheet-up 0.5s var(--ease); }
+  .wardrobe .sheet-h::before { display: block; }
+}
+
 /* ---------- sheets: rise from the bottom, a grabber, a title and Done ---------- */
 dialog.sheet { position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom)); margin: 0 auto; width: auto; max-width: 560px; max-height: 86vh; padding: 0 18px 22px;
   border: 0; border-radius: 32px; color: var(--ink); overflow-y: auto; overscroll-behavior: contain; outline: none;

@@ -1,4 +1,5 @@
 import type { FlowerId } from '../shared/offerings';
+import type { DressId, Who } from '../shared/looks';
 import type { BowStyle } from './rooms/types';
 
 // Presence client. Message shapes follow the observed sansatemple protocol
@@ -16,7 +17,12 @@ export interface Visitor {
   x: number; z: number; yaw: number;
   pose: NetPose;
   seat: number | null;
+  /** what they look like (missing from servers that predate the dress panel: a monk) */
+  who?: Who;
+  dress?: DressId;
 }
+/** who a visitor is and what they wear */
+export interface Appearance { who: Who; dress: DressId }
 
 export type ServerMsg =
   | { type: 'snapshot'; room: string; selfId: string; capacity: number; visitors: Visitor[] }
@@ -25,6 +31,7 @@ export type ServerMsg =
   | { type: 'move'; id: string; x: number; z: number; yaw: number; pose: NetPose }
   | ({ type: 'act'; id: string; act: Act; style?: BowStyle } & ActDetail)
   | { type: 'seat'; id: string; seat: number | null }
+  | ({ type: 'look'; id: string } & Appearance)
   | { type: 'seat-granted'; seat: number }
   | { type: 'seat-unavailable' }
   | { type: 'full' };
@@ -48,7 +55,8 @@ export class Net {
   status: Status = 'connecting';
   selfId = '';
 
-  constructor(public room: string, private cb: NetCallbacks) {}
+  /** `appearance` goes with the connection, so everyone sees it from the first moment */
+  constructor(public room: string, private cb: NetCallbacks, private appearance: Appearance = { who: 'monk', dress: 'tibetan' }) {}
 
   connect() {
     if (this.closed) return;
@@ -57,6 +65,8 @@ export class Net {
     const url = new URL('/presence', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('room', this.room);
+    url.searchParams.set('who', this.appearance.who);
+    url.searchParams.set('dress', this.appearance.dress);
     const ws = new WebSocket(url);
     this.socket = ws;
     ws.addEventListener('open', () => {
@@ -115,6 +125,11 @@ export class Net {
 
   act(act: Act, style?: BowStyle, detail: ActDetail = {}) { this.send({ type: 'act', act, style, ...detail }); }
   seat(seat: number) { this.send({ type: 'seat', seat }); }
+  /** a change of dress; kept for reconnecting too */
+  look(who: Who, dress: DressId) {
+    this.appearance = { who, dress };
+    this.send({ type: 'look', who, dress });
+  }
   stand() { this.send({ type: 'stand' }); }
 
   close() {

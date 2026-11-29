@@ -146,7 +146,7 @@ describe('the robe keeps its inside hidden', () => {
 });
 
 describe('the full prostration', () => {
-  const lower = (part: string, bind: THREE.Vector3) => part === 'robe' && bind.y < 0.3;
+  const lower = (part: string, bind: THREE.Vector3) => part === 'lower' && bind.y < 0.3;
 
   it('lays the skirt flat over the legs when he lies down', () => {
     const a = new Avatar();
@@ -166,8 +166,9 @@ describe('the full prostration', () => {
     const a = new Avatar();
     play(a, 'bow', 2.2, 'tibetan-prostration');
     // the back of the waistband and the back of the shirt just above it stay together
-    const backOf = (part: string, lo: number, hi: number) => posed(a, (p, b) => p === part && b.y >= lo && b.y <= hi && b.z < -0.1 && Math.abs(b.x) < 0.04);
-    const band = backOf('robe', 0.495, 0.5), shirt = backOf('shirt', 0.44, 0.5);
+    // (the monk's maroon there is the skirt's waistband and the shawl over it, as when both were one "robe" part)
+    const backOf = (parts: string[], lo: number, hi: number) => posed(a, (p, b) => parts.includes(p) && b.y >= lo && b.y <= hi && b.z < -0.1 && Math.abs(b.x) < 0.04);
+    const band = backOf(['lower', 'wrap'], 0.495, 0.5), shirt = backOf(['top'], 0.44, 0.5);
     expect(band.length).toBeGreaterThan(0);
     expect(shirt.length).toBeGreaterThan(0);
     const gap = Math.min(...band.flatMap((p) => shirt.map((q) => p.distanceTo(q))));
@@ -198,7 +199,7 @@ describe('the full prostration', () => {
 
 describe('running (Shift) and crouching (C)', () => {
   /** the lowest point of each sole, left then right */
-  const soles = (a: Avatar) => [1, -1].map((side) => Math.min(...posed(a, (part, b) => part === 'dark' && b.y < 0.1 && Math.sign(b.x) === side).map((p) => p.y)));
+  const soles = (a: Avatar) => [1, -1].map((side) => Math.min(...posed(a, (part, b) => part === 'feet' && Math.sign(b.x) === side).map((p) => p.y)));
   /** step the clip on a frame at a time, recording the lower of the two soles */
   function lowestSole(a: Avatar, seconds: number) {
     const out: number[] = [];
@@ -266,10 +267,10 @@ describe('one light mesh per avatar', () => {
     expect(body(new Avatar()).geometry).toBe(m.geometry);
   });
 
-  it('tags every vertex with one of the four parts', () => {
-    const seen = new Set<number>();
-    for (let i = 0; i < m.geometry.attributes.part.count; i++) seen.add(m.geometry.attributes.part.getX(i));
-    expect([...seen].sort()).toEqual([0, 1, 2, 3]);
+  it('tags every vertex with its part: the monk has skin, eyes, shirt, shawl, skirt and shoes', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < m.geometry.attributes.part.count; i++) seen.add(PARTS[m.geometry.attributes.part.getX(i)]);
+    expect([...seen].sort()).toEqual(['dark', 'feet', 'lower', 'skin', 'top', 'wrap']);
   });
 
   it('colours the parts from the look through the shader', () => {
@@ -280,8 +281,12 @@ describe('one light mesh per avatar', () => {
     };
     (m.material as THREE.Material).onBeforeCompile(shader as never, null as never);
     const palette = (shader.uniforms.uPalette.value as THREE.Color[]).map((c) => c.getHex());
-    expect(palette).toEqual([0x778899, 0x112233, 0x445566, 0x241a16]);
-    expect(shader.uniforms.uRough.value).toHaveLength(4);
+    const of = (p: (typeof PARTS)[number]) => palette[PARTS.indexOf(p)];
+    expect(palette).toHaveLength(PARTS.length);
+    // the robe colour covers the shawl and the skirt; the shirt colour the torso
+    expect([of('skin'), of('wrap'), of('lower'), of('top'), of('dark')]).toEqual([0x778899, 0x112233, 0x112233, 0x445566, 0x241a16]);
+    expect(shader.uniforms.uRough.value).toHaveLength(PARTS.length);
+    expect(shader.fragmentShader).toContain(`uniform vec3 uPalette[${PARTS.length}]`);
     // if a three.js upgrade renames these chunks the avatar would silently turn white
     expect(shader.vertexShader).toContain('vPart = part;');
     expect(shader.fragmentShader).toContain('diffuseColor.rgb = uPalette[');
@@ -291,8 +296,9 @@ describe('one light mesh per avatar', () => {
   it('gives the default look its maroon, saffron and skin', () => {
     const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '' };
     (body(new Avatar()).material as THREE.Material).onBeforeCompile(shader as never, null as never);
-    expect((shader.uniforms.uPalette.value as THREE.Color[]).slice(0, 3).map((c) => c.getHex()))
-      .toEqual([DEFAULT_LOOK.skin, DEFAULT_LOOK.robe, DEFAULT_LOOK.shirt]);
+    const palette = (shader.uniforms.uPalette.value as THREE.Color[]).map((c) => c.getHex());
+    expect(['skin', 'wrap', 'lower', 'top'].map((p) => palette[PARTS.indexOf(p as (typeof PARTS)[number])]))
+      .toEqual([DEFAULT_LOOK.skin, 0x7a1f22, 0x7a1f22, 0xd9a12b]);
   });
 });
 

@@ -55,6 +55,19 @@
         </div>
       </nav>
 
+      <!-- the dress panel at the side: who you are and what you wear -->
+      <button class="side-btn glass" id="btn-dress" data-i18n-label="dressTitle" aria-expanded="false" aria-controls="wardrobe">
+        <svg viewBox="0 0 24 24"><path d="M9.6 6.2a2.4 2.4 0 1 1 3.6 2.1c-.7.4-1.2 1-1.2 1.8v.6l8.4 6.1c.8.6.4 1.9-.6 1.9H4.2c-1 0-1.4-1.3-.6-1.9L12 10.7" /></svg>
+        <span data-i18n="dressTitle"></span>
+      </button>
+      <aside class="sheet wardrobe" id="wardrobe" hidden aria-labelledby="wardrobe-title">
+        <header class="sheet-h"><b id="wardrobe-title" data-i18n="dressTitle"></b><button class="done" data-close data-i18n="done"></button></header>
+        <h4 data-i18n="whoHeading"></h4>
+        <div class="seg"><button data-who="monk" data-i18n="whoMonk"></button><button data-who="man" data-i18n="whoMan"></button><button data-who="woman" data-i18n="whoWoman"></button></div>
+        <h4 data-i18n="wearHeading"></h4>
+        <div class="list dress-list" id="dress-list"></div>
+      </aside>
+
       <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
 
       <div class="practice-layer" id="practice-layer" hidden>
