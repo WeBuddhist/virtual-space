@@ -85,8 +85,22 @@ export function canopy(clusters: Cluster[], kind: LeafKind, rng: () => number, o
       n++;
     }
   }
-  mesh.castShadow = true;
   mesh.receiveShadow = true;
+  // The shadow pass would draw every leaf a second time. Instead a quarter as many blades,
+  // twice the size and cut from a few triangles, throw the same dappled shade: drawn into
+  // the shadow map only (they write neither colour nor depth in the main view).
+  const every = 4;
+  const shadeSize = (opts.size ?? 1.5) * 2;
+  const shadeGeo = kind === 'peepal'
+    ? leafGeometry(kind, shadeSize, 4)
+    : new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [0.06, 0.2], [0, 0.48], [-0.06, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)))).scale(shadeSize, shadeSize, shadeSize);
+  const shadeLeaves = new THREE.InstancedMesh(shadeGeo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), Math.ceil(total / every));
+  for (let i = 0; i < shadeLeaves.count; i++) {
+    mesh.getMatrixAt(i * every, m);
+    shadeLeaves.setMatrixAt(i, m);
+  }
+  shadeLeaves.castShadow = true;
+  mesh.add(shadeLeaves);
   const uTime = { value: 0 };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;

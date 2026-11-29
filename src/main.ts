@@ -17,6 +17,7 @@ import { loadedPhotos, photosPending } from './kit/textures';
 import { statuesPending } from './kit/statue';
 import { MERGED_LAYER, mergeStatic } from './kit/merge';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, type Pose } from './avatar';
+import { pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Player } from './player';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
 import { AudioEngine, type Bus } from './audio';
@@ -862,9 +863,14 @@ let first = true;
 // Adaptive quality: while frames run long, step the render resolution down (bloom goes
 // at the lowest step); with sustained headroom, step back up. One step at a time,
 // a few seconds apart, so it settles instead of oscillating.
-const PR0 = Math.min(2, devicePixelRatio || 1);
-const PR_STEPS = [...new Set([PR0, 1.5, 1.25, 1].filter((v) => v <= PR0))];
-let qStep = 0, qTime = 0, qFrames = 0, qCooldown = 0;
+const PR_STEPS = pixelRatioSteps(devicePixelRatio);
+// large canvases start one step down (see startStep); headroom earns the sharpest back
+let qStep = startStep(PR_STEPS, innerWidth, innerHeight), qTime = 0, qFrames = 0, qCooldown = 0;
+if (qStep > 0) {
+  renderer.setPixelRatio(PR_STEPS[qStep]);
+  composer.setPixelRatio(PR_STEPS[qStep]);
+  resize();
+}
 function adaptQuality(raw: number) {
   qTime += raw; qFrames++; qCooldown -= raw;
   if (qTime < 2 || qCooldown > 0) return;
@@ -917,6 +923,19 @@ function placeTag(id: string, avatar: Avatar) {
   el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%) scale(${s})`;
 }
 
+// the sun's shadow map is redrawn only as often as what is in it changes (see shadowDue)
+let sunShadow: THREE.LightShadow | null = null;
+let shadowAt = 0;
+function refreshSunShadow(now: number, lively: boolean) {
+  if (!sunShadow || !shadowDue(now, shadowAt, lively)) return;
+  shadowAt = now;
+  sunShadow.needsUpdate = true;
+}
+
+// what the camera sees this frame: avatars outside it, or seated far away, animate less often
+const view = { frustum: new THREE.Frustum(), eye: camera.position };
+const viewMatrix = new THREE.Matrix4();
+
 function frame() {
   const rawDt = clock.getDelta();
   const dt = Math.min(rawDt, 0.1);
@@ -940,6 +959,9 @@ function frame() {
   }
   me.update(dt);
   net?.move(me.root.position.x, me.root.position.z, player.yaw, myNetPose());
+  camera.updateMatrixWorld();
+  view.frustum.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  let lively = me.moving;
 
   const now = performance.now();
   for (const r of remotes.values()) {
@@ -957,10 +979,14 @@ function frame() {
     else if (r.v.pose === 'kneel') pose = 'kneel';
     else if (r.v.pose === 'beads') pose = 'beads';
     r.avatar.setPose(pose);
-    r.avatar.update(dt);
+    if (r.avatar.update(dt, view) && r.avatar.moving) lively = true;
     placeTag(r.v.id, r.avatar);
   }
-  residentAvatars.forEach((a, i) => { a.update(dt); placeTag(`resident:${i}`, a); });
+  residentAvatars.forEach((a, i) => {
+    if (a.update(dt, view) && a.moving) lively = true;
+    placeTag(`resident:${i}`, a);
+  });
+  refreshSunShadow(now, lively);
   placeTag(selfTagId, me);
 
   $('btn-incense').hidden = mode === 'bow' || me.root.position.distanceTo(BURNER) > 3.6;
@@ -1021,6 +1047,10 @@ scene.traverse((o) => {
   }
 });
 for (const s of fixedShadows) { s.autoUpdate = false; s.needsUpdate = true; }
+scene.traverse((o) => {
+  if ((o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) sunShadow = (o as THREE.DirectionalLight).shadow;
+});
+if (sunShadow) (sunShadow as THREE.LightShadow).autoUpdate = false;
 // statue models and splats swap in during the first seconds: redraw those shadows a few times
 const refreshShadows = () => fixedShadows.forEach((s) => { s.needsUpdate = true; });
 Promise.allSettled(statuesPending()).then(refreshShadows);
