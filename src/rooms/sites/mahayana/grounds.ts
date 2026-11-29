@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { photo } from '../../../kit/textures';
+import { AREA_MARGIN, inArea } from '../../../kit/area';
 import type { Box2 } from '../../types';
 import { PODIUM, STEPS } from './hall';
 import { at, Batch, gableRoofGeometry, hipRoofGeometry, instances, std, TEX } from './util';
@@ -18,6 +19,12 @@ export const COURT = { x: 72, z0: 11, z1: 121 };
 export const LANTERN = new THREE.Vector3(0, 0, 39);
 export const BURNER_AT = new THREE.Vector3(0, 0.55, 50);
 export const BOUNDS = { x0: -COURT.x + 0.6, x1: COURT.x - 0.6, z0: -24, z1: COURT.z1 - 0.6 };
+/**
+ * A phone's smaller area: the Great Buddha Hall and the court before it as far as the bronze
+ * lantern and the incense burner. The cloister still closes the court; the avenue beyond the
+ * Middle Gate, the Great South Gate, the bell tower, the forest and the hills are left out.
+ */
+export const AREA = { x0: -24, x1: 24, z0: -24, z1: 58 };
 /** where the deer may wander: the two lawns */
 const LAWNS = [{ x0: -62, x1: -8, z0: 37, z1: 114 }, { x0: 8, x1: 62, z0: 37, z1: 114 }];
 
@@ -264,7 +271,9 @@ function makeDeer(coat: THREE.Material, pale: THREE.Material, dark: THREE.Materi
   return { deer, head };
 }
 
-export function buildGrounds(rng: () => number) {
+/** `area`: a phone's, beyond which the far gates, forest and hills are not built */
+export function buildGrounds(rng: () => number, area?: Box2) {
+  const near = (x: number, z: number) => inArea(area, x, z, AREA_MARGIN);
   const group = new THREE.Group();
   const b = new Batch();
   const colliders: Box2[] = [];
@@ -322,15 +331,17 @@ export function buildGrounds(rng: () => number) {
   group.add(chumon(b, gateZ, colliders, cameraSolids));
 
   // beyond the Middle Gate: the stone avenue south to the Great South Gate, and the bell tower
-  const avenue = ground(pavingMat, 10, 230, 0, gateZ + 9 + 115, 0.02);
-  group.add(avenue);
-  nandaimon(b, gateZ + 230);
-  shoro(b, 190, 4, -5);
+  if (!area) {
+    const avenue = ground(pavingMat, 10, 230, 0, gateZ + 9 + 115, 0.02);
+    group.add(avenue);
+    nandaimon(b, gateZ + 230);
+    shoro(b, 190, 4, -5);
+  }
 
   // paper lanterns along the path for the lantern-offering night (Mantō-e)
   const andonLit = new THREE.MeshStandardMaterial({ color: 0xbdb39f, emissive: 0xffb86a, emissiveIntensity: 0.05, roughness: 0.8 });
   const andon: THREE.Matrix4[] = [];
-  for (let z = STEPS.z1 + 6; z < COURT.z1 - 4; z += 3.2) for (const sx of [-1, 1]) if (Math.abs(z - LANTERN.z) > 3 && Math.abs(z - BURNER_AT.z) > 3.5) andon.push(at(sx * 4.5, 0.25, z));
+  for (let z = STEPS.z1 + 6; z < COURT.z1 - 4; z += 3.2) for (const sx of [-1, 1]) if (Math.abs(z - LANTERN.z) > 3 && Math.abs(z - BURNER_AT.z) > 3.5 && near(sx * 4.5, z)) andon.push(at(sx * 4.5, 0.25, z));
   // paper lanterns set out for the lantern-offering night only
   const andonMesh = instances(new THREE.BoxGeometry(0.28, 0.5, 0.28), andonLit, andon, false);
   group.add(andonMesh);
@@ -340,17 +351,21 @@ export function buildGrounds(rng: () => number) {
 
   // trees outside the cloister: Japanese red pines and tall cedars; Nara's hills beyond
   const trunks: THREE.Matrix4[] = [], cedars: THREE.Matrix4[] = [], pads: THREE.Matrix4[] = [];
+  // (beyond a phone's area a tree is still drawn from the random sequence, so all after it
+  // matches a desktop's, but not planted)
   const plant = (x: number, z: number) => {
+    const keep = near(x, z);
     const h = 9 + rng() * 9;
-    trunks.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion(), new THREE.Vector3(1, h, 1)));
+    if (keep) trunks.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h / 2, z), new THREE.Quaternion(), new THREE.Vector3(1, h, 1)));
     if (rng() < 0.55) {
-      cedars.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h * 0.62, z), new THREE.Quaternion(), new THREE.Vector3(h * 0.22, h * 0.85, h * 0.22)));
+      if (keep) cedars.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h * 0.62, z), new THREE.Quaternion(), new THREE.Vector3(h * 0.22, h * 0.85, h * 0.22)));
     } else {
       for (let k = 0; k < 4; k++) {
         const r = 2 + rng() * 2.5;
-        pads.push(new THREE.Matrix4().compose(
+        const pad = new THREE.Matrix4().compose(
           new THREE.Vector3(x + (rng() - 0.5) * 3.5, h * (0.55 + k * 0.13), z + (rng() - 0.5) * 3.5),
-          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * 3, 0)), new THREE.Vector3(r, r * 0.38, r * 0.8)));
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rng() * 3, 0)), new THREE.Vector3(r, r * 0.38, r * 0.8));
+        if (keep) pads.push(pad);
       }
     }
   };
@@ -374,7 +389,8 @@ export function buildGrounds(rng: () => number) {
   hills.add(new THREE.SphereGeometry(1, 18, 10), hillMat, 300, -50, -230, 0.5, 0, 0, 200, 140, 140);
   hills.add(new THREE.SphereGeometry(1, 18, 10), hillMat, 60, -60, -380, 0, 0, 0, 280, 110, 120);
   hills.add(new THREE.SphereGeometry(1, 18, 10), hillMat, -320, -60, -200, 0, 0, 0, 220, 100, 160);
-  hills.build(group, false);
+  // (on a phone the hills are past the haze: not built)
+  if (!area) hills.build(group, false);
 
   // the deer
   const coat = std(0x7a5a3a, 0.95), pale = std(0xe8dccb, 0.95), dark = std(0x221a14, 0.8);
@@ -384,6 +400,8 @@ export function buildGrounds(rng: () => number) {
     deer.position.set(lawn.x0 + 2 + rng() * (lawn.x1 - lawn.x0 - 4), 0, lawn.z0 + 2 + rng() * (lawn.z1 - lawn.z0 - 4));
     deer.rotation.y = rng() * Math.PI * 2;
     deer.scale.setScalar(0.9 + rng() * 0.2);
+    // deer wander the lawns: never trimmed from a phone's area for where they happen to start
+    deer.userData.roams = true;
     group.add(deer);
     return { deer, head, lawn, target: deer.position.clone(), wait: rng() * 8, graze: 0 };
   });

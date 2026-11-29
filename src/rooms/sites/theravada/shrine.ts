@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { SplatMesh } from '@sparkjsdev/spark';
 import { loadStatue } from '../../../kit/statue';
+import { splatsEnabled, withSpark } from '../../../kit/splat';
 import type { Box2 } from '../../types';
 import { AUREOLE_X, FLOOR, HALL, IMAGE, IMAGE_FACE, PEDESTAL, PEDESTAL_STEP, RAIL_X, TABLE } from './plan';
-import { boxAt, canvasTex, cutout, merged, panel, tex } from './util';
+import { boxAt, canvasTex, cutout, merged, panel, seatedImages, tex } from './util';
 
 // The east end of the nave: the Phra Buddha Chinnarat on its gilded chukchi pedestal,
 // framed by the flame-edged naga aureole against a black lacquer wall sown with gold
@@ -170,25 +170,28 @@ export function buildShrine(rng: () => number) {
     r.scale.setScalar(RELIEF_SCALE);
     slot.add((current = r));
   }).catch(() => sculptFallback().catch(() => {}));
-  const splat = new SplatMesh({ url: '/models/statues/theravada.spz' });
-  splat.initialized.then(() => {
-    splatReady = true;
-    if (current) slot.remove(current);
-    slot.add(splat);
-    aureole.visible = false;
-  }).catch(() => {});
+  // (the splats here are for desktops: a phone keeps the relief, kit/splat.ts)
+  withSpark(({ SplatMesh }) => {
+    const splat = new SplatMesh({ url: '/models/statues/theravada.spz' });
+    splat.initialized.then(() => {
+      splatReady = true;
+      if (current) slot.remove(current);
+      slot.add(splat);
+      aureole.visible = false;
+    }).catch(() => {});
 
-  // the two gilded guardians at the image's knees, made the same way from Commons close-ups
-  // (CC BY-SA 4.0, Mastertongapollo): Thao Wessuwan squatting with his club at the image's
-  // left knee (south), the yaksha Alavaka kneeling with his hands on his head, bearing the
-  // aureole's foot, at its right knee (north). Each is turned a little toward the nave.
-  for (const [name, z, turn] of [['wessuwan', 2.2, 0.35], ['alavaka', -2.2, -0.35]] as const) {
-    const g = new SplatMesh({ url: `/models/statues/theravada-${name}.spz` });
-    g.position.set(AUREOLE_X - 1.0, P.top, z);
-    g.rotation.y = -Math.PI / 2 + turn;
-    g.scale.setScalar(1.0);
-    group.add(g);
-  }
+    // the two gilded guardians at the image's knees, made the same way from Commons close-ups
+    // (CC BY-SA 4.0, Mastertongapollo): Thao Wessuwan squatting with his club at the image's
+    // left knee (south), the yaksha Alavaka kneeling with his hands on his head, bearing the
+    // aureole's foot, at its right knee (north). Each is turned a little toward the nave.
+    for (const [name, z, turn] of [['wessuwan', 2.2, 0.35], ['alavaka', -2.2, -0.35]] as const) {
+      const g = new SplatMesh({ url: `/models/statues/theravada-${name}.spz` });
+      g.position.set(AUREOLE_X - 1.0, P.top, z);
+      g.rotation.y = -Math.PI / 2 + turn;
+      g.scale.setScalar(1.0);
+      group.add(g);
+    }
+  });
 
   // rows of smaller gilded images in the aisles, on stepped red-and-gold stands: one splat of
   // a Sukhothai-style seated image (the hall's Phra Buddha Chinnasi, Commons, CC BY-SA 4.0,
@@ -198,16 +201,21 @@ export function buildShrine(rng: () => number) {
     for (let i = 0; i < 3; i++) rows.push([35.3, FLOOR + 1.2, s * (4.1 + i * 1.05)]);
     for (let i = 0; i < 2; i++) rows.push([34.3, FLOOR + 0.6, s * (4.6 + i * 1.1)]);
   }
-  const small = new SplatMesh({ url: '/models/statues/theravada-small.spz' });
-  small.initialized.then(() => {
-    rows.forEach(([x, y, z], i) => {
-      const m = i === 0 ? small : new SplatMesh({ packedSplats: small.packedSplats });
-      m.position.set(x, y, z);
-      m.rotation.y = -Math.PI / 2;
-      m.scale.setScalar(0.82);
-      group.add(m);
-    });
-  }).catch(() => {});
+  // (on a phone, plain gilded figures in their places)
+  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+  if (!splatsEnabled()) group.add(seatedImages(rows.map(([x, y, z]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(0.82, 0.82, 0.82)))));
+  withSpark(({ SplatMesh }) => {
+    const small = new SplatMesh({ url: '/models/statues/theravada-small.spz' });
+    small.initialized.then(() => {
+      rows.forEach(([x, y, z], i) => {
+        const m = i === 0 ? small : new SplatMesh({ packedSplats: small.packedSplats });
+        m.position.set(x, y, z);
+        m.rotation.y = -Math.PI / 2;
+        m.scale.setScalar(0.82);
+        group.add(m);
+      });
+    }).catch(() => {});
+  });
   const standGeos: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     standGeos.push(boxAt(1.0, 1.2, hw - cz - 0.3, 35.3, FLOOR + 0.6, s * (cz + hw + 0.3) / 2));

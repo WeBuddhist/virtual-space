@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Cushion, OfferingSpot, Site, SiteContext } from '../../types';
 import { buildGrounds } from './grounds';
-import { BOUNDS, BURNER_AT, CLOISTER, FLOOR, IMAGE_FACE, OUTER, PORCH, PRANG, RAIL_X, STEPS, TABLE } from './plan';
+import { AREA, BOUNDS, BURNER_AT, CLOISTER, FLOOR, IMAGE_FACE, OUTER, PORCH, PRANG, RAIL_X, STEPS, TABLE } from './plan';
 import { buildShrine } from './shrine';
 import { buildSurrounds } from './surrounds';
 import { buildViharn } from './viharn';
@@ -12,11 +12,12 @@ import { buildViharn } from './viharn';
 
 const EAST = Math.PI / 2;
 
-export function theravadaSite({ scene, rng }: SiteContext): Site {
+export function theravadaSite({ scene, rng, small }: SiteContext): Site {
+  const area = small ? AREA : undefined;
   const viharn = buildViharn();
   const shrine = buildShrine(rng);
-  const grounds = buildGrounds(rng);
-  const surrounds = buildSurrounds(rng);
+  const grounds = buildGrounds(rng, area);
+  const surrounds = buildSurrounds(rng, area);
   scene.add(viharn.group, shrine.group, grounds.group, surrounds.group);
 
   // eighteen kneeling mats on the red carpet, three rows of six, facing the image
@@ -91,6 +92,7 @@ export function theravadaSite({ scene, rng }: SiteContext): Site {
     // the viharn's stacked gables, framed from the forecourt
     spawnPitch: -0.2,
     bounds: BOUNDS,
+    area: AREA,
     groundHeight,
     occluders: [...viharn.occluders, ...grounds.occluders, ...surrounds.occluders],
     cameraSolids: [...viharn.cameraSolids, ...grounds.cameraSolids, ...surrounds.cameraSolids],

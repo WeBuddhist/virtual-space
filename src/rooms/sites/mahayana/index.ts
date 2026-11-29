@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Box2, Cushion, OfferingSpot, Site, SiteContext } from '../../types';
-import { BOUNDS, BURNER_AT, buildGrounds } from './grounds';
+import { AREA, BOUNDS, BURNER_AT, buildGrounds } from './grounds';
 import { BACK, buildHall, FRONT, HALL_Y, PODIUM, STEPS, W } from './hall';
 import { ALTAR, BUDDHA, buildShrine, FACE, OFFER_BOX_Z } from './shrine';
 
@@ -8,13 +8,13 @@ import { ALTAR, BUDDHA, buildShrine, FACE, OFFER_BOX_Z } from './shrine';
 // Hall-centred: origin in the middle of the Great Buddha Hall at courtyard level;
 // +x east, +z south. The hall faces south, down the courtyard to the Middle Gate.
 
-export function mahayanaSite({ scene, rng }: SiteContext): Site {
+export function mahayanaSite({ scene, rng, small }: SiteContext): Site {
   const params = new URLSearchParams(location.search);
   const hall = buildHall();
   // ?statue=mesh and ?view=x,z,yaw are for screenshots in development only
   const dev = import.meta.env.DEV;
   const shrine = buildShrine(rng, (dev && params.get('statue')) || 'splat');
-  const grounds = buildGrounds(rng);
+  const grounds = buildGrounds(rng, small ? AREA : undefined);
   scene.add(hall.group, shrine.group, grounds.group);
 
   // The hall is 57 × 50 m and 48 m tall: widen the sun's shadow box so its roof
@@ -71,6 +71,7 @@ export function mahayanaSite({ scene, rng }: SiteContext): Site {
     // the Daibutsuden is tall: tilt up to its ridge and golden shibi
     spawnPitch: -0.4,
     bounds: BOUNDS,
+    area: AREA,
     groundHeight(x, z) {
       if (Math.abs(x) <= PODIUM.x && z >= PODIUM.z0 && z <= PODIUM.z1) return HALL_Y;
       if (Math.abs(x) <= STEPS.halfW && z > STEPS.z0 && z <= STEPS.z1) {

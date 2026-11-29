@@ -16,7 +16,14 @@ import { mat } from './kit';
 type Module = { build: (...a: unknown[]) => THREE.Object3D; TYPES?: number };
 const modules = import.meta.glob<Module>(['./*.ts', '!./kit.ts', '!./index.ts']);
 
-export const useKimi = () => new URLSearchParams(location.search).get('site') !== 'hand';
+/**
+ * Desktops build the Kimi architecture; phones the lighter hand-made one (half the triangles,
+ * and none of these modules downloaded). `?site=hand` or `?site=kimi` picks one anywhere.
+ */
+export const useKimi = (small = false) => {
+  const site = new URLSearchParams(location.search).get('site');
+  return site === 'kimi' || (site !== 'hand' && !small);
+};
 
 const TEX = '/textures/bodhgaya/';
 let textured = false;

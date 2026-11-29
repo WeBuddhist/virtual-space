@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { SparkRenderer } from '@sparkjsdev/spark';
 import { FLOWER_IDS, type FlowerId } from '../shared/offerings';
 import { FLOWERS, flowerCanvas, Offerings } from './offerings';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -16,6 +15,8 @@ import { buildWorld, type Cushion } from './world';
 import { loadedPhotos, photosPending } from './kit/textures';
 import { statuesPending } from './kit/statue';
 import { MERGED_LAYER, mergeStatic } from './kit/merge';
+import { wantsSmallArea } from './kit/area';
+import { setSplats, withSpark } from './kit/splat';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose } from './avatar';
 import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Hop, Player } from './player';
@@ -79,14 +80,18 @@ await Promise.race([
   new Promise((r) => setTimeout(r, 2500)),
 ]);
 
-const world = buildWorld(renderer, temple, await sitePending);
+// A phone builds a smaller area round the temple's heart, keeps the sculpted statues and,
+// at Bodh Gaya, the lighter hand-made architecture; a desktop gets all of it (kit/area.ts, kit/splat.ts).
+const small = wantsSmallArea();
+setSplats(!small);
+const world = buildWorld(renderer, temple, await sitePending, small);
 const RESIDENTS = temple.residents.map((r, i) => ({ ...r, ...RESIDENT_LOOKS[i % RESIDENT_LOOKS.length] }));
 const BURNER = world.site.burner.position;
 const BURNER_STAND = world.site.burner.stand;
 const offerings = new Offerings(world.scene, world.groundHeight, world.site.shrines ?? []);
 const scene = world.scene;
-// draws Gaussian-splat objects (such as the Bodh Gaya image) within the normal scene render
-scene.add(new SparkRenderer({ renderer }));
+// draws Gaussian-splat objects (such as the Bodh Gaya image) within the normal scene render; desktops only
+withSpark(({ SparkRenderer }) => scene.add(new SparkRenderer({ renderer })));
 // a monk unless this visitor chose otherwise last time (the dress panel)
 const me = new Avatar({ ...DEFAULT_LOOK, ...savedChoice() });
 me.root.position.copy(world.site.spawn).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 0, Math.random()));
@@ -1123,6 +1128,9 @@ await Promise.race([
   new Promise((r) => setTimeout(r, 9000)),
 ]);
 const tAssets = performance.now();
+// on a phone, what loaded late (such as Bodh Gaya's architecture) is trimmed to the small area too
+const trimmed = world.trim();
+if (world.area) console.info(`load: small area (${world.area.x1 - world.area.x0} x ${world.area.z1 - world.area.z0} m); trimmed ${trimmed.objects} more objects`);
 // bake the meshes that never move into a few merged ones: thousands of draw calls become
 // hundreds. The site's animations are stepped through day and night to see what moves.
 // (dev: ?merge=0 leaves everything unmerged, to compare)

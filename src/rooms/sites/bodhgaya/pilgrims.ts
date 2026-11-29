@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { Avatar, DEFAULT_LOOK, type Look } from '../../../avatar';
+import { AREA_MARGIN, inArea } from '../../../kit/area';
+import type { Box2 } from '../../types';
 
 // Ambient life: pilgrims of many traditions walking pradakshina (clockwise, the temple
 // on their right) inside the railing, some pausing at the Vajrasana with palms joined,
@@ -42,7 +44,8 @@ function along(d: number, out: THREE.Vector3) {
 
 interface Walker { avatar: Avatar; d: number; speed: number; lane: number; pause: number; pausedHere: boolean; respectful: boolean }
 
-export function buildPilgrims(scene: THREE.Scene, rng: () => number) {
+/** `area`: a phone's; monks meditating outside it are left out (the walkers keep to the kora, inside) */
+export function buildPilgrims(scene: THREE.Scene, rng: () => number, area?: Box2) {
   const walkers: Walker[] = [];
   const looks = [MAROON, MAROON, SAFFRON, WHITE, GREY, OCHRE, WHITE, MAROON, SAFFRON, WHITE];
   looks.forEach((look, i) => {
@@ -59,6 +62,7 @@ export function buildPilgrims(scene: THREE.Scene, rng: () => number) {
   // monks meditating in a row on the south lawn, facing the path
   const sitters: Avatar[] = [];
   for (let i = 0; i < 6; i++) {
+    if (!inArea(area, 34 + i * 1.6, 8.4, AREA_MARGIN)) continue;
     const a = new Avatar({ ...DEFAULT_LOOK, ...(i % 2 ? SAFFRON : OCHRE), skin: SKINS[(i + 2) % SKINS.length] });
     a.root.position.set(34 + i * 1.6, 0, 8.4);
     a.root.rotation.y = Math.PI; // facing north, toward the path

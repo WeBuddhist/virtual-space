@@ -56,6 +56,12 @@ export const BODHI: [number, number][] = [[18, -25], [25, -28.5], [31, -24.5]];
 export const BELL_TOWER = { x: -20, z: 13.5 };
 
 export const BOUNDS = { x0: -46, x1: 110, z0: -34, z1: 34 };
+/**
+ * A phone's smaller area: the forecourt, the viharn, and the cloister with the prang and its
+ * circumambulation path. The ruins and the Phra Attharot to the east, the bodhi trees to
+ * the south and the outer lawns are left out.
+ */
+export const AREA = { x0: -20, x1: 70, z0: -16, z1: 22 };
 
 /** the viharn's outer wall line (porch excluded) */
 export const OUTER = { x0: HALL.x0 - HALL.wall, x1: HALL.x1 + HALL.wall, halfW: HALL.halfW + HALL.wall };

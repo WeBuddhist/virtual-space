@@ -4,6 +4,7 @@ import { std } from './kit/materials';
 import { daylightAt, makeSky, makeStars } from './kit/sky';
 import { templeClock } from './rooms/clock';
 import type { Box2, Cushion, Site, SiteContext, TempleDef } from './rooms/types';
+import { AREA_MARGIN, attached, inArea, trimToArea, type Trimmed } from './kit/area';
 
 export type { Box2, Cushion };
 
@@ -21,10 +22,14 @@ export interface World {
   addIncense(): void;
   update(dt: number, now: Date): void;
   daylight: number;
+  /** a phone's smaller area, when the site has one; undefined on a desktop */
+  area?: Box2;
+  /** drop what lies outside the small area (again after parts that load late are in); a no-op on a desktop */
+  trim(): Trimmed;
 }
 
-/** shared environment (sky, sun, day/night, incense) around a temple's own site */
-export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, buildSite: (ctx: SiteContext) => Site): World {
+/** shared environment (sky, sun, day/night, incense) around a temple's own site; `small` is a phone */
+export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, buildSite: (ctx: SiteContext) => Site, small = false): World {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -47,13 +52,50 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
   scene.add(sun, sun.target);
 
   const before = new Set(scene.children);
-  const site = buildSite({ scene, temple, rng });
+  const site = buildSite({ scene, temple, rng, small });
   // what the site put in the scene: the static merge works within these only
   const siteRoots = scene.children.filter((o) => !before.has(o));
   // what visitors click stays its own mesh, free to be highlighted or changed
   for (const c of site.cushions) c.mesh.userData.noMerge = true;
   site.burner.object.userData.noMerge = true;
   const BURNER = site.burner.position;
+
+  // ---- a phone's smaller area ----------------------------------------------
+  const area = small ? site.area : undefined;
+  if (area) {
+    const b = site.bounds;
+    site.bounds = { x0: Math.max(b.x0, area.x0), x1: Math.min(b.x1, area.x1), z0: Math.max(b.z0, area.z0), z1: Math.min(b.z1, area.z1) };
+    // arrive just inside it, facing the way the site intended
+    site.spawn.x = Math.min(site.bounds.x1 - 1, Math.max(site.bounds.x0 + 1, site.spawn.x));
+    site.spawn.z = Math.min(site.bounds.z1 - 1, Math.max(site.bounds.z0 + 1, site.spawn.z));
+    // the haze closes in, so the edge of what was built fades rather than ends
+    const fog = scene.fog as THREE.Fog, across = Math.hypot(area.x1 - area.x0, area.z1 - area.z0);
+    fog.near = Math.min(fog.near, across * 0.6);
+    fog.far = Math.min(fog.far, across * 2.2);
+    if (import.meta.env.DEV) {
+      // what everyone shares must be inside, or a phone could never reach it
+      const shared: [string, { x: number; z: number }][] = [
+        ...site.cushions.map((c) => [`seat ${c.index}`, c.position] as [string, THREE.Vector3]),
+        ...(site.shrines ?? []).map((s, i) => [`offering spot ${i}`, s.stand] as [string, THREE.Vector3]),
+        ['burner', site.burner.stand], ...(site.kora?.path ?? []).map((p, i) => [`kora point ${i}`, p] as [string, THREE.Vector3]),
+      ];
+      for (const [what, p] of shared) if (!inArea(area, p.x, p.z)) console.warn(`small area of ${temple.id} leaves out ${what} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    }
+  }
+  // seats and the burner stay wherever they are; so does whatever roams (deer), wherever it starts
+  const keepAlways = (o: THREE.Object3D) => o.userData.cushion !== undefined || o === site.burner.object || o.userData.roams === true;
+  function trim(): Trimmed {
+    if (!area) return { objects: 0, lights: 0, triangles: 0 };
+    const stats = trimToArea(siteRoots.filter((o) => attached(o, scene)), area, AREA_MARGIN, keepAlways);
+    // nothing removed may come back through the merge or be clicked
+    for (const list of [siteRoots, site.floor]) {
+      const kept = list.filter((o) => attached(o, scene));
+      list.splice(0, list.length, ...kept);
+    }
+    return stats;
+  }
+  // before anything is drawn, so nothing left out is ever uploaded to the GPU
+  if (area) trim();
 
   // incense sticks + smoke over the site's burner
   const sticks: { mesh: THREE.Group; born: number }[] = [];
@@ -107,6 +149,7 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
     groundHeight: (x, z) => site.groundHeight(x, z),
     clampToBounds, addIncense,
     daylight: 1,
+    area, trim,
     update(dt, now) {
       elapsed += dt;
       const clock = templeClock(temple, now);

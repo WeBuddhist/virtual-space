@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canopy, limb, trunk, type Cluster } from '../../../kit/foliage';
 import { photo } from '../../../kit/textures';
+import { AREA_MARGIN, inArea } from '../../../kit/area';
 import type { Box2 } from '../../types';
 import { TEMPLE } from './tower';
 
@@ -10,6 +11,12 @@ import { TEMPLE } from './tower';
 // boards, Mucalinda pond, butter lamp house, bell, Animeshlochana shrine, trees.
 
 export const BOUNDS: Box2 = { x0: -36, x1: 54, z0: -24, z1: 46 };
+/**
+ * A phone's smaller area: the railing round the temple and the Bodhi tree, the east gate and
+ * the path as far as the prostration boards and the incense burner. The far approach, the
+ * lotus pond and the outer ring of trees are left out.
+ */
+export const AREA: Box2 = { x0: -36, x1: 28, z0: -16, z1: 28 };
 export const PATH = { x0: 4.2, x1: 54, halfW: 3 };
 export const RAIL = { x0: -33, x1: 9, z0: -13, z1: 13, gate: 3.2 };
 export const BURNER_AT = new THREE.Vector3(22, 0, 26);
@@ -160,7 +167,9 @@ function whiteChaitya() {
   return g;
 }
 
-export function buildGrounds(rng: () => number) {
+/** `area`: a phone's, outside which instanced scenery (stupas, tree canopies) is not built */
+export function buildGrounds(rng: () => number, area?: Box2) {
+  const near = (x: number, z: number) => inArea(area, x, z, AREA_MARGIN);
   const group = new THREE.Group();
   const floor: THREE.Object3D[] = [];
   const colliders: Box2[] = [];
@@ -284,9 +293,11 @@ export function buildGrounds(rng: () => number) {
 
   // votive stupas: a field south of the temple and some along the path
   const stupaMat = std(0x5a554f, 0.9);
-  const stupaSpots: [number, number, number][] = [];
+  let stupaSpots: [number, number, number][] = [];
   for (let i = 0; i < 46; i++) stupaSpots.push([-12 + rng() * 16, 16 + rng() * 14, 0.8 + rng() * 2.4]);
   for (let i = 0; i < 14; i++) stupaSpots.push([30 + rng() * 18, (rng() > 0.5 ? 1 : -1) * (12 + rng() * 6), 0.7 + rng() * 1.6]);
+  // (drawn after every spot, so the random sequence, and all that follows it, is the same on a phone)
+  stupaSpots = stupaSpots.filter(([x, z]) => near(x, z));
   const stupas = new THREE.InstancedMesh(stupaGeometry(), stupaMat, stupaSpots.length);
   stupaSpots.forEach(([x, z, s], i) => {
     stupas.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)));
@@ -456,7 +467,10 @@ export function buildGrounds(rng: () => number) {
   const clusters: Cluster[] = [];
   const treeSpots: [number, number][] = [[-34, -20], [-20, -21], [-6, -21], [10, -20], [40, -20], [50, -16], [-34, 20], [-33, 8], [-33, -8], [14, 40], [36, 42], [50, 30], [50, 12], [-24, 26], [-28, 40]];
   for (const [x, z] of treeSpots) {
-    add(broadTree(rng, bark, clusters, new THREE.Vector3(x, 0, z)));
+    // a tree out of a phone's area is still grown (keeping the random sequence) but not planted
+    const tree = broadTree(rng, bark, near(x, z) ? clusters : [], new THREE.Vector3(x, 0, z));
+    if (!near(x, z)) continue;
+    add(tree);
     colliders.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
   }
   // every courtyard tree's leaves in one swaying instanced canopy

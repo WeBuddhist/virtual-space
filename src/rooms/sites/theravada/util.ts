@@ -7,6 +7,28 @@ import { photo } from '../../../kit/textures';
 
 export const TEX = '/textures/theravada/';
 
+/**
+ * A phone's stand-in for the small seated images that are splats on a desktop (kit/splat.ts):
+ * a plain gilded Sukhothai-style figure, about 1 m tall, on a lotus base, facing +z, every
+ * copy one instance of one mesh (about 330 triangles each: there are over seventy).
+ */
+export function seatedImages(spots: THREE.Matrix4[]) {
+  const part = (g: THREE.BufferGeometry, sx: number, sy: number, sz: number, y: number, z = 0) => g.scale(sx, sy, sz).translate(0, y, z);
+  const figure = mergeGeometries([
+    part(new THREE.CylinderGeometry(1, 1.1, 1, 10), 0.34, 0.1, 0.3, 0.05),           // lotus base
+    part(new THREE.SphereGeometry(1, 10, 5), 0.36, 0.13, 0.27, 0.17, 0.02),           // crossed legs in the lap
+    part(new THREE.SphereGeometry(1, 8, 6), 0.17, 0.28, 0.13, 0.45),                  // the body
+    part(new THREE.SphereGeometry(1, 8, 6), 0.095, 0.105, 0.1, 0.79),                // the head
+    part(new THREE.SphereGeometry(1, 6, 4), 0.05, 0.05, 0.05, 0.89),                 // ushnisha
+    part(new THREE.ConeGeometry(1, 1, 6), 0.028, 0.14, 0.028, 0.98),                 // the flame finial
+  ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
+  const gilt = new THREE.MeshStandardMaterial({ color: 0xd9a83a, metalness: 0.85, roughness: 0.32 });
+  const mesh = new THREE.InstancedMesh(figure, gilt, spots.length);
+  spots.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** a material that shows one of this temple's photo textures */
 export function tex(name: string, opts: Partial<THREE.MeshStandardMaterialParameters> = {}, repeat?: [number, number], mirror = false) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, ...opts });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SplatMesh } from '@sparkjsdev/spark';
+import { withSpark } from '../../../kit/splat';
 import { loadStatue } from '../../../kit/statue';
 import type { Box2 } from '../../types';
 import {
@@ -306,12 +306,15 @@ export function buildAltar(m: Mats) {
   // once it has decoded; the mesh stands in behind the veil and if the splat fails
   let splatReady = false;
   let meshStandIn: THREE.Object3D | null = null;
-  const splat = new SplatMesh({ url: `/models/statues/${SHAKYAMUNI}.spz` });
-  splat.initialized.then(() => {
-    splatReady = true;
-    if (meshStandIn) buddhaSlot.remove(meshStandIn);
-    buddhaSlot.add(splat);
-  }).catch(() => {});
+  // (desktops only: a phone keeps the mesh, kit/splat.ts)
+  withSpark(({ SplatMesh }) => {
+    const splat = new SplatMesh({ url: `/models/statues/${SHAKYAMUNI}.spz` });
+    splat.initialized.then(() => {
+      splatReady = true;
+      if (meshStandIn) buddhaSlot.remove(meshStandIn);
+      buddhaSlot.add(splat);
+    }).catch(() => {});
+  });
   loadStatue(SHAKYAMUNI, 'gilt').then((s) => {
     if (splatReady) return;
     meshStandIn = s;

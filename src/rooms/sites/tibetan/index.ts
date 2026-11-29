@@ -4,7 +4,7 @@ import { buildAltar } from './altar';
 import { buildGrounds } from './grounds';
 import { buildHall } from './hall';
 import {
-  BENCH, BENCH_XS, BOUNDS, BURNER_AT, FY, HALL, KORA_X, KORA_Z0, KORA_Z1, PORCH, STEPS, TABLE,
+  AREA, BENCH, BENCH_XS, BOUNDS, BURNER_AT, FY, HALL, KORA_X, KORA_Z0, KORA_Z1, PORCH, STEPS, TABLE,
 } from './layout';
 import { makeMats } from './mats';
 import { floorReflection } from './reflection';
@@ -88,6 +88,7 @@ export function tibetanSite({ scene, temple, rng }: SiteContext): Site {
     // look up at the hall and its Dharma-wheel tower from the gate
     spawnPitch: -0.3,
     bounds: BOUNDS,
+    area: AREA,
     groundHeight,
     occluders: [hall.group],
     cameraSolids: hall.cameraSolids,

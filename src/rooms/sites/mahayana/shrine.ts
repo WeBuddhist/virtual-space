@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SplatMesh } from '@sparkjsdev/spark';
+import { withSpark } from '../../../kit/splat';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loadStatue } from '../../../kit/statue';
 import { photo } from '../../../kit/textures';
@@ -77,14 +77,17 @@ function buildFigure(slot: THREE.Group, mode: string) {
     if (!splatIn) slot.add(wrap);
   }).catch((e) => console.warn('mahayana statue mesh', e));
   if (mode === 'mesh') return;
-  const splat = new SplatMesh({ url: '/models/statues/mahayana.spz' });
-  // baked in metres by splat_clean.py: the base of the lap at y = 0, the crown at FIGURE_H, facing +z
-  splat.initialized.then(() => {
-    splatIn = true;
-    console.info('mahayana: statue splat ready');
-    if (mesh) slot.remove(mesh);
-    slot.add(splat);
-  }).catch(() => {});
+  // (desktops only: a phone keeps the mesh, kit/splat.ts)
+  withSpark(({ SplatMesh }) => {
+    const splat = new SplatMesh({ url: '/models/statues/mahayana.spz' });
+    // baked in metres by splat_clean.py: the base of the lap at y = 0, the crown at FIGURE_H, facing +z
+    splat.initialized.then(() => {
+      splatIn = true;
+      console.info('mahayana: statue splat ready');
+      if (mesh) slot.remove(mesh);
+      slot.add(splat);
+    }).catch(() => {});
+  });
 }
 
 /** the lotus throne: a bronze drum ringed by upturned petals above and reflexed ones below */

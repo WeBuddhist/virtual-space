@@ -56,6 +56,11 @@ export const WINGS = [{ x0: 15.8, x1: 27.5, z0: -2, z1: 6.5 }, { x0: -27.5, x1: 
 
 export const BURNER_AT = new THREE.Vector3(0, 0, -8.2);
 export const BOUNDS = { x0: -38, x1: 38, z0: -50, z1: 32 };
+/**
+ * A phone's smaller area: the hall, its forecourt with the incense burner, and the
+ * circumambulation path round the building. The long lawn out to the gate is left out.
+ */
+export const AREA = { x0: -20, x1: 20, z0: -18, z1: 28 };
 /** the clockwise path round the temple (the building always on the right) */
 export const KORA_X = 14.2;
 export const KORA_Z0 = -5.6;

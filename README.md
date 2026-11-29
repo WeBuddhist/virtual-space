@@ -15,6 +15,16 @@ npm run dev        # Worker (wrangler dev) on :8787 + Vite on :5173
 Open http://localhost:5173. Open a second tab to see another visitor.
 `?room=room-07` picks a room, `?time=21:00` pins the temple clock (to preview night and prayer times).
 
+### Phones
+
+A touch screen whose short side is at most 900 px loads a lighter temple (`src/kit/area.ts`):
+
+- **A smaller area** round each temple's heart (`AREA` in each site). Walking stops at its edge, scenery beyond it is not built, and the haze closes in. Every seat, offering spot, the burner and the circumambulation path stay inside and in place, so phone and desktop visitors in one room still see each other in the same seats.
+- **The sculpted statues** instead of the Gaussian splats: the splat library (2.8 MB) and the splats (up to 5 MB each) are never downloaded (`src/kit/splat.ts`). At Wat Yai the small splat-only images become plain gilded figures.
+- **Bodh Gaya's hand-made architecture**, about half the triangles of the Kimi one.
+
+`?area=small` or `?area=full` forces either on any device; `?site=kimi` or `?site=hand` picks Bodh Gaya's architecture.
+
 ## Deploy (Cloudflare)
 
 A single Worker (`worker/index.ts`, config in `wrangler.jsonc`) serves the built site, `/rooms`, and the

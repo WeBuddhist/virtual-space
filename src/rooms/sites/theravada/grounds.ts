@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { SplatMesh } from '@sparkjsdev/spark';
 import { canopy, limb, trunk, type Cluster } from '../../../kit/foliage';
+import { AREA_MARGIN, inArea } from '../../../kit/area';
+import { splatsEnabled, withSpark } from '../../../kit/splat';
 import type { Box2 } from '../../types';
 import { BURNER_AT, CLOISTER, OUTER, PRANG, STEPS } from './plan';
-import { boxAt, canvasTex, finialGeometry, merged, quad, tex } from './util';
+import { boxAt, canvasTex, finialGeometry, merged, quad, seatedImages, tex } from './util';
 
 // Around the viharn: open lawns and a pale paved forecourt on the west, white lidded
 // urns and stone lions at the porch, the incense urn, a few shade trees; behind the
@@ -184,7 +185,8 @@ function buildPrang() {
   return { group: g, height: y + 5.5 };
 }
 
-export function buildGrounds(rng: () => number) {
+/** `area`: a phone's, outside which the shade trees (one shared canopy) are not planted */
+export function buildGrounds(rng: () => number, area?: Box2) {
   const group = new THREE.Group();
   const floor: THREE.Object3D[] = [];
   const colliders: Box2[] = [];
@@ -258,6 +260,9 @@ export function buildGrounds(rng: () => number) {
   const clusters: Cluster[] = [];
   const trees: [number, number][] = [[-26, -15], [-30, 14], [-14, -17], [-12, 18], [10, -22], [24, 21], [72, -20], [72, 18], [44, -24], [58, 24]];
   for (const [x, z] of trees) {
+    // a tree out of a phone's area is still grown (keeping the random sequence) but not planted
+    const planted = inArea(area, x, z, AREA_MARGIN);
+    const into = planted ? clusters : [];
     const t = new THREE.Group();
     const h = 3.4 + rng() * 1.8;
     t.add(trunk(h, 0.3 + rng() * 0.1, bark, 6, 0.5));
@@ -266,9 +271,10 @@ export function buildGrounds(rng: () => number) {
       const a = (i / 3) * Math.PI * 2 + rng();
       const tip = V(Math.cos(a) * (1.5 + rng()), h + 1.5 + rng() * 1.5, Math.sin(a) * (1.5 + rng()));
       t.add(limb(top, tip, 0.18, 0.07, bark));
-      clusters.push({ center: tip.clone().add(V(x, 0.4, z)), radius: 2.3 + rng() * 0.6, count: 320 });
+      into.push({ center: tip.clone().add(V(x, 0.4, z)), radius: 2.3 + rng() * 0.6, count: 320 });
     }
-    clusters.push({ center: V(x, h + 2.4, z), radius: 2.7, count: 380 });
+    into.push({ center: V(x, h + 2.4, z), radius: 2.7, count: 380 });
+    if (!planted) continue;
     t.position.set(x, 0, z);
     add(t);
     colliders.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
@@ -343,14 +349,18 @@ export function buildGrounds(rng: () => number) {
   add(merged(benchGeos, red, false));
   // the seated images: one light splat of a gilded Sukhothai-style image (the same Commons
   // photograph as the hall's aisle images), shared by every place on the benches
-  const rowImage = new SplatMesh({ url: '/models/statues/theravada-small-lo.spz' });
-  rowImage.initialized.then(() => {
-    buddhaSpots.forEach((m, i) => {
-      const b = i === 0 ? rowImage : new SplatMesh({ packedSplats: rowImage.packedSplats });
-      m.decompose(b.position, b.quaternion, b.scale);
-      add(b);
-    });
-  }).catch(() => {});
+  // (on a phone, plain gilded figures in their places: kit/splat.ts)
+  if (!splatsEnabled()) add(seatedImages(buddhaSpots));
+  withSpark(({ SplatMesh }) => {
+    const rowImage = new SplatMesh({ url: '/models/statues/theravada-small-lo.spz' });
+    rowImage.initialized.then(() => {
+      buddhaSpots.forEach((m, i) => {
+        const b = i === 0 ? rowImage : new SplatMesh({ packedSplats: rowImage.packedSplats });
+        m.decompose(b.position, b.quaternion, b.scale);
+        add(b);
+      });
+    }).catch(() => {});
+  });
   // the gates: a little gilded gable over each opening
   const gateGeos: THREE.BufferGeometry[] = [];
   const gateFin = finialGeometry(1.2, 0.12);

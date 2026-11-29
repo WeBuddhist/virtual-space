@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { SplatMesh } from '@sparkjsdev/spark';
 import { canopy, limb, trunk, type Cluster } from '../../../kit/foliage';
+import { AREA_MARGIN, inArea } from '../../../kit/area';
+import { withSpark } from '../../../kit/splat';
 import type { Box2 } from '../../types';
 import { ATTHAROT, BODHI, BELL_TOWER, RUINS } from './plan';
 import { boxAt, canvasTex, finialGeometry, merged, quad, tex } from './util';
@@ -32,7 +33,8 @@ function brickTexture() {
   });
 }
 
-export function buildSurrounds(rng: () => number) {
+/** `area`: a phone's; the bodhi trees are left out when they stand beyond it */
+export function buildSurrounds(rng: () => number, area?: Box2) {
   const group = new THREE.Group();
   const colliders: Box2[] = [];
   const floor: THREE.Object3D[] = [];
@@ -96,16 +98,21 @@ export function buildSurrounds(rng: () => number) {
   group.add(merged(back, plaster));
   colliders.push({ x0: A.x - depth, x1: A.x + 1.8, z0: -bw / 2 - 1.2, z1: bw / 2 + 1.2 });
   // the image: a splat from a Commons photograph (CC BY-SA 4.0), facing east down the ruins
-  const image = new SplatMesh({ url: '/models/statues/theravada-attharot.spz' });
-  image.position.set(A.x + 0.05, 0.5, 0);
-  image.rotation.y = Math.PI / 2;
-  group.add(image);
+  // (desktops only; on a phone the ruins lie beyond the area anyway)
+  withSpark(({ SplatMesh }) => {
+    const image = new SplatMesh({ url: '/models/statues/theravada-attharot.spz' });
+    image.position.set(A.x + 0.05, 0.5, 0);
+    image.rotation.y = Math.PI / 2;
+    group.add(image);
+  });
   const lamp = new THREE.SpotLight(0xffe2b0, 0, 40, 0.3, 0.6, 1.4);
   lamp.position.set(A.x + 16, 0.5, 0);
   lamp.target.position.set(A.x, 6, 0);
   group.add(lamp, lamp.target);
 
   // ---- the three bodhi trees on their raised ring ----------------------------------------
+  // (beyond a phone's area they are still grown, keeping the random sequence, but not planted)
+  const planted = BODHI.some(([x, z]) => inArea(area, x, z, AREA_MARGIN));
   const bark = new THREE.MeshStandardMaterial({ color: 0x7a7266, roughness: 0.95 });
   const clusters: Cluster[] = [];
   const ringGeos: THREE.BufferGeometry[] = [];
@@ -122,17 +129,15 @@ export function buildSurrounds(rng: () => number) {
     }
     clusters.push({ center: V(x, h + 4.0, z), radius: 3.6, count: 520 });
     t.position.set(x, 0.55, z);
-    group.add(t);
+    if (planted) group.add(t);
     // a whitewashed ring wall round each trunk, wound with saffron cloth
     ringGeos.push(new THREE.CylinderGeometry(1.7, 1.8, 0.55, 20, 1).translate(x, 0.275, z));
-    colliders.push({ x0: x - 1.8, x1: x + 1.8, z0: z - 1.8, z1: z + 1.8 });
+    if (planted) colliders.push({ x0: x - 1.8, x1: x + 1.8, z0: z - 1.8, z1: z + 1.8 });
   }
-  group.add(merged(ringGeos, plaster));
   const sash = new THREE.MeshStandardMaterial({ color: 0xe0a020, roughness: 0.8 });
   const sashGeos = BODHI.map(([x, z]) => new THREE.TorusGeometry(0.62, 0.06, 6, 18).rotateX(Math.PI / 2).translate(x, 1.7, z));
-  group.add(merged(sashGeos, sash, false));
   const leaves = canopy(clusters, 'peepal', rng, { size: 1.2, sun: 0x6f9a3a, shade: 0x2f4f1e });
-  group.add(leaves.mesh);
+  if (planted) group.add(merged(ringGeos, plaster), merged(sashGeos, sash, false), leaves.mesh);
 
   // ---- the bell tower (ho rakhang) --------------------------------------------------------
   const B = BELL_TOWER;

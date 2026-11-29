@@ -66,6 +66,12 @@ export interface Site {
    */
   spawnPitch?: number;
   bounds: Box2;
+  /**
+   * The smaller area phones get (kit/area.ts): walking stops at its edge and scenery beyond
+   * it is left out. It must hold every seat, offering spot, the burner and the
+   * circumambulation path, which all visitors share wherever they are.
+   */
+  area?: Box2;
   groundHeight(x: number, z: number): number;
   /** solid buildings that hide name tags behind them */
   occluders?: THREE.Object3D[];
@@ -96,6 +102,8 @@ export interface SiteContext {
   scene: THREE.Scene;
   temple: TempleDef;
   rng: () => number;
+  /** a phone: the site may skip scenery outside its `area` while building (the rest is trimmed after) */
+  small: boolean;
 }
 
 export interface TempleDef {
