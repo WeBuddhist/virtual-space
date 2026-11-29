@@ -167,7 +167,7 @@ function whiteChaitya() {
   return g;
 }
 
-/** `area`: a phone's, outside which instanced scenery (stupas, tree canopies) is not built */
+/** `area`: a phone's, which has no votive stupas, and outside which the trees' canopy is not built */
 export function buildGrounds(rng: () => number, area?: Box2) {
   const near = (x: number, z: number) => inArea(area, x, z, AREA_MARGIN);
   const group = new THREE.Group();
@@ -291,20 +291,18 @@ export function buildGrounds(rng: () => number, area?: Box2) {
 
   mark(jewel, 'jewelwalk');
 
-  // votive stupas: a field south of the temple and some along the path
+  // votive stupas: five in the field south of the temple, a large one among four smaller,
+  // each well clear of the others (where scattered ones used to stand into each other).
+  // A phone has none.
   const stupaMat = std(0x5a554f, 0.9);
-  let stupaSpots: [number, number, number][] = [];
-  for (let i = 0; i < 46; i++) stupaSpots.push([-12 + rng() * 16, 16 + rng() * 14, 0.8 + rng() * 2.4]);
-  for (let i = 0; i < 14; i++) stupaSpots.push([30 + rng() * 18, (rng() > 0.5 ? 1 : -1) * (12 + rng() * 6), 0.7 + rng() * 1.6]);
-  // (drawn after every spot, so the random sequence, and all that follows it, is the same on a phone)
-  stupaSpots = stupaSpots.filter(([x, z]) => near(x, z));
+  const stupaSpots: [number, number, number][] = area ? [] : [[-3, 22, 2.4], [-9, 19, 1.4], [3, 19, 1.4], [-7, 27, 1.1], [1, 27, 1.1]];
   const stupas = new THREE.InstancedMesh(stupaGeometry(), stupaMat, stupaSpots.length);
   stupaSpots.forEach(([x, z, s], i) => {
     stupas.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)));
     colliders.push({ x0: x - s * 0.55, x1: x + s * 0.55, z0: z - s * 0.55, z1: z + s * 0.55 });
   });
   stupas.castShadow = true;
-  add(stupas);
+  if (stupaSpots.length) add(stupas);
   stupas.userData.kimi = 'stupas';
 
   // Mucalinda lotus pond with the naga-sheltered Buddha in the middle
