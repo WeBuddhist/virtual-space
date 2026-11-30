@@ -15,6 +15,16 @@ npm run dev        # Worker (wrangler dev) on :8787 + Vite on :5173
 Open http://localhost:5173. Open a second tab to see another visitor.
 `?room=room-07` picks a room, `?time=21:00` pins the temple clock (to preview night and prayer times).
 
+### Sign in (optional)
+
+Visitors can sign in from the top of Settings with Firebase Authentication (Google, or an email and password). The temple is the same without signing in.
+
+- **Turn it on:** copy `.env.example` to `.env.local` and fill in the Firebase web app's config. For production, set the same `VITE_FIREBASE_*` names as build variables in Workers Builds. With no config, no sign-in is offered.
+- **In the Firebase console:** enable the Google and Email/Password providers, and add `space.webuddhist.com` to the authorized domains.
+- **Staying signed in:** Firebase keeps the session on the device (IndexedDB) and renews the ID token as it expires, so a visitor signs in once.
+- **Using it:** `account` in `src/account.ts`: `account.person`, `await account.token()` (a current ID token for `Authorization: Bearer …`), `account.onChange(fn)`.
+- **Cost:** the Firebase SDK (about 34 kB gzipped) is fetched only by visitors who open the sign-in sheet or were signed in last time.
+
 ### Phones
 
 A touch screen whose short side is at most 900 px loads a lighter temple (`src/kit/area.ts`):
@@ -72,6 +82,8 @@ src/net.ts       presence client
 src/audio.ts     Web Audio synthesis (wind, birds, bowl, wood fish, mala, chant)
 src/overlays.ts  mala and wood fish
 src/i18n.ts      English / Tibetan strings
+src/account.ts   optional sign-in: the Settings row, the sign-in sheet, account.token()
+src/auth.ts      Firebase Authentication, loaded only when needed
 worker/          Cloudflare Worker + Durable Objects (rooms, lobby)
 ```
 

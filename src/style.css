@@ -295,6 +295,41 @@ html[lang='bo'] .temple-group header strong { font: 400 var(--fs-m)/1.5 var(--ti
 .room-grid-inner small { font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; }
 .room-grid-inner button[aria-current='true'] small { color: var(--accent); }
 
+/* account: the row in Settings and the sign-in sheet */
+.account-row { width: 100%; justify-content: flex-start; text-align: left; }
+button.account-row { transition: background-color 0.2s; }
+button.account-row:hover { background: var(--fill2); }
+button.account-row:disabled { opacity: 0.5; cursor: default; }
+.account-row .two-line { flex: 1; min-width: 0; }
+.account-row .two-line > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-row .pic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--fill2); color: var(--chant); font-weight: 600; }
+.account-row .pic svg { width: 20px; height: 20px; }
+.account-row .pic img { width: 100%; height: 100%; object-fit: cover; }
+.account-row .chev { flex: none; width: 18px; height: 18px; color: var(--mute); }
+.provider { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; padding: 12px; border-radius: 14px;
+  background: var(--fill2); font-size: var(--fs-m); font-weight: 600; transition: background-color 0.2s, transform 0.25s var(--ease); }
+html[lang='bo'] .provider { font-weight: 400; }
+.provider:hover { background: var(--knob); }
+.provider:active { transform: scale(0.98); }
+.provider .g { width: 18px; height: 18px; }
+.or { display: flex; align-items: center; gap: 12px; margin: 16px 4px; font-size: var(--fs-s); color: var(--mute); }
+.or::before, .or::after { content: ''; flex: 1; height: 0.5px; background: var(--line2); }
+.field { cursor: text; }
+.field > span { flex: none; color: var(--soft); }
+/* 16px keeps iOS from zooming in on focus; the app is unselectable, its fields are not */
+.field input { flex: 1; min-width: 0; padding: 4px 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; text-align: right;
+  user-select: text; -webkit-user-select: text; }
+.field input::placeholder { color: var(--mute); }
+.field:focus-within { background: var(--fill); }
+.form-msg { margin: 10px 4px 0; font-size: var(--fs-s); line-height: 1.45; color: #ef8f80; }
+.form-msg.ok { color: var(--accent); }
+.primary { display: block; width: 100%; margin-top: 14px; padding: 13px; border-radius: 14px; background: var(--chant); color: var(--bg); font-size: var(--fs-m); font-weight: 600;
+  transition: opacity 0.2s, transform 0.25s var(--ease); }
+html[lang='bo'] .primary { font-weight: 400; }
+.primary:active { transform: scale(0.98); }
+.primary:disabled, .provider:disabled { opacity: 0.55; cursor: default; }
+.signin-links { margin-top: 14px; flex-wrap: wrap; }
+
 /* people */
 .people li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: var(--fs-m); }
 .people li + li { box-shadow: inset 0 0.5px 0 var(--line); }

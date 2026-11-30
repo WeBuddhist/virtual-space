@@ -9,3 +9,5 @@ dist
 texture-review/
 /reference/
 /public/splats/
+.env.local
+.env.*.local

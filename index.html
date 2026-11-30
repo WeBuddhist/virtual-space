@@ -122,6 +122,22 @@
 
       <dialog id="dlg-settings" class="sheet">
         <header class="sheet-h"><b data-i18n="settings"></b><button class="done" data-close data-i18n="done"></button></header>
+        <!-- signing in is optional, and only offered when a Firebase project is configured (src/account.ts) -->
+        <div id="account-section" hidden>
+          <h4 data-i18n="account"></h4>
+          <div class="list">
+            <button class="row account-row" id="btn-signin">
+              <span class="pic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6" /></svg></span>
+              <span class="two-line"><span data-i18n="signIn"></span><small data-i18n="signInWhy"></small></span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" /></svg>
+            </button>
+            <div class="row account-row" id="account-me" hidden>
+              <span class="pic" id="account-pic"></span>
+              <span class="two-line"><span id="account-name"></span><small id="account-email"></small></span>
+              <button class="link" id="btn-signout" data-i18n="signOut"></button>
+            </div>
+          </div>
+        </div>
         <h4 data-i18n="language"></h4>
         <div class="seg"><button data-lang="en">English</button><button data-lang="bo" lang="bo">བོད་ཡིག</button></div>
         <h4 data-i18n="mySounds"></h4>
@@ -141,6 +157,25 @@
         <details><summary data-i18n="controls"></summary><div class="hint-text keys" data-i18n="controlsBody"></div></details>
         <button class="leave" id="btn-exit" data-i18n="exit"></button>
         <p class="credits"><a href="/audio/instruments/SOURCES.md" target="_blank" rel="noopener" data-i18n="soundCredits"></a></p>
+      </dialog>
+
+      <dialog id="dlg-signin" class="sheet signin">
+        <header class="sheet-h"><b id="signin-title"></b><button class="done" data-close data-i18n="done"></button></header>
+        <p class="sub" data-i18n="signInSub"></p>
+        <button class="provider" id="signin-google">
+          <svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+          <span data-i18n="withGoogle"></span>
+        </button>
+        <p class="or"><span data-i18n="or"></span></p>
+        <form id="signin-form" novalidate>
+          <div class="list">
+            <label class="row field"><span data-i18n="email"></span><input id="signin-email" type="email" autocomplete="username email" inputmode="email" autocapitalize="off" spellcheck="false" /></label>
+            <label class="row field"><span data-i18n="password"></span><input id="signin-password" type="password" autocomplete="current-password" /></label>
+          </div>
+          <p class="form-msg" id="signin-msg" role="alert" hidden></p>
+          <button class="primary" id="signin-submit" type="submit"></button>
+        </form>
+        <div class="sub-row signin-links"><button class="link" id="signin-mode" type="button"></button><button class="link" id="signin-reset" type="button" data-i18n="forgot"></button></div>
       </dialog>
 
       <section class="screen loading" id="loading">
