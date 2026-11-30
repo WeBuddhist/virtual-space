@@ -26,6 +26,7 @@ import { isDress, isWho, type DressId } from '../shared/looks';
 import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from './net';
 import { AudioEngine, type Bus } from './audio';
 import { InstrumentStage, Mala } from './overlays';
+import { accountUi } from './account';
 
 const NAMES = [
   { en: 'Quiet Cloud', bo: 'ཞི་བའི་སྤྲིན།' }, { en: 'Gentle Wind', bo: 'དལ་བའི་རླུང་།' },
@@ -911,6 +912,8 @@ for (const d of [dlgRooms, dlgPeople, dlgSettings]) {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
 }
 $('btn-settings').addEventListener('click', () => { renderSound(); dlgSettings.showModal(); });
+// signing in, which is optional, sits at the top of Settings (src/account.ts)
+accountUi({ settings: dlgSettings, toast });
 $('btn-people').addEventListener('click', () => {
   const list = $('people-list');
   list.innerHTML = '';

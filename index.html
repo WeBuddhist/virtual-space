@@ -122,6 +122,22 @@
 
       <dialog id="dlg-settings" class="sheet">
         <header class="sheet-h"><b data-i18n="settings"></b><button class="done" data-close data-i18n="done"></button></header>
+        <!-- signing in is optional: the WeBuddhist account, as on webuddhist.com (src/account.ts) -->
+        <div id="account-section">
+          <h4 data-i18n="account"></h4>
+          <div class="list">
+            <button class="row account-row" id="btn-signin">
+              <span class="pic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6" /></svg></span>
+              <span class="two-line"><span data-i18n="signIn"></span><small data-i18n="signInWhy"></small></span>
+              <svg class="chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" /></svg>
+            </button>
+            <div class="row account-row" id="account-me" hidden>
+              <span class="pic" id="account-pic"></span>
+              <span class="two-line"><span id="account-name"></span><small id="account-email"></small></span>
+              <button class="link" id="btn-signout" data-i18n="signOut"></button>
+            </div>
+          </div>
+        </div>
         <h4 data-i18n="language"></h4>
         <div class="seg"><button data-lang="en">English</button><button data-lang="bo" lang="bo">བོད་ཡིག</button></div>
         <h4 data-i18n="mySounds"></h4>
@@ -141,6 +157,36 @@
         <details><summary data-i18n="controls"></summary><div class="hint-text keys" data-i18n="controlsBody"></div></details>
         <button class="leave" id="btn-exit" data-i18n="exit"></button>
         <p class="credits"><a href="/audio/instruments/SOURCES.md" target="_blank" rel="noopener" data-i18n="soundCredits"></a></p>
+      </dialog>
+
+      <!-- signing in, as on webuddhist.com: the same WeBuddhist account (src/account.ts, src/session.ts) -->
+      <dialog id="dlg-signin" class="sheet signin">
+        <header class="sheet-h"><b id="signin-title"></b><button class="done" data-close data-i18n="done"></button></header>
+        <p class="sub" id="signin-sub"></p>
+        <div id="signin-providers">
+          <button class="provider" data-provider="google">
+            <svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+            <span data-i18n="withGoogle"></span>
+          </button>
+          <button class="provider apple" data-provider="apple">
+            <svg class="g" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.86-.76-1.47.02-2.83.86-3.59 2.17-1.53 2.66-.39 6.6 1.1 8.75.73 1.05 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.85.69 1.18-.02 1.93-1.07 2.65-2.13.83-1.22 1.18-2.4 1.2-2.46-.03-.01-2.3-.88-2.32-3.5zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.65-1.05 1.68-.92 2.67.97.08 1.96-.49 2.56-1.22z" /></svg>
+            <span data-i18n="withApple"></span>
+          </button>
+          <p class="or"><span data-i18n="or"></span></p>
+        </div>
+        <form id="signin-form" novalidate>
+          <div class="list" id="signin-names">
+            <label class="row field"><span data-i18n="firstName"></span><input id="signin-first" autocomplete="given-name" /></label>
+            <label class="row field"><span data-i18n="lastName"></span><input id="signin-last" autocomplete="family-name" /></label>
+          </div>
+          <div class="list" id="signin-creds">
+            <label class="row field"><span data-i18n="email"></span><input id="signin-email" type="email" autocomplete="username email" inputmode="email" autocapitalize="off" spellcheck="false" /></label>
+            <label class="row field"><span data-i18n="password"></span><input id="signin-password" type="password" autocomplete="current-password" maxlength="20" /></label>
+          </div>
+          <p class="form-msg" id="signin-msg" role="alert" hidden></p>
+          <button class="primary" id="signin-submit" type="submit"></button>
+        </form>
+        <div class="sub-row signin-links"><button class="link" id="signin-mode" type="button"></button><button class="link" id="signin-reset" type="button" data-i18n="forgot"></button></div>
       </dialog>
 
       <section class="screen loading" id="loading">
