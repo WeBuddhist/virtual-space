@@ -20,6 +20,8 @@ export interface Visitor {
   /** what they look like (missing from servers that predate the dress panel: a monk) */
   who?: Who;
   dress?: DressId;
+  /** a signed-in visitor's name, checked by the server with the WeBuddhist backend */
+  display?: string;
 }
 /** who a visitor is and what they wear */
 export interface Appearance { who: Who; dress: DressId }
@@ -32,6 +34,7 @@ export type ServerMsg =
   | ({ type: 'act'; id: string; act: Act; style?: BowStyle } & ActDetail)
   | { type: 'seat'; id: string; seat: number | null }
   | ({ type: 'look'; id: string } & Appearance)
+  | { type: 'name'; id: string; display: string | null }
   | { type: 'seat-granted'; seat: number }
   | { type: 'seat-unavailable' }
   | { type: 'full' };
@@ -131,6 +134,12 @@ export class Net {
     this.send({ type: 'look', who, dress });
   }
   stand() { this.send({ type: 'stand' }); }
+  /**
+   * Signed in (the backend's access token) or out (null). The server asks the backend whose
+   * token it is and shows that name over this visitor; the token goes in a message, never in
+   * the socket's URL, which servers log.
+   */
+  auth(token: string | null) { this.send({ type: 'auth', token }); }
 
   close() {
     this.closed = true;

@@ -27,6 +27,7 @@ import { Net, fetchRoomCounts, type NetPose, type ServerMsg, type Visitor } from
 import { AudioEngine, type Bus } from './audio';
 import { InstrumentStage, Mala } from './overlays';
 import { accountUi } from './account';
+import { session } from './session';
 
 const NAMES = [
   { en: 'Quiet Cloud', bo: 'ཞི་བའི་སྤྲིན།' }, { en: 'Gentle Wind', bo: 'དལ་བའི་རླུང་།' },
@@ -590,16 +591,30 @@ const remotes = new Map<string, Remote>();
 const tags = new Map<string, HTMLElement>();
 const selfTagId = '__me';
 
-function makeTag(id: string, nameIdx: number, color: string, isMe = false) {
+/** a signed-in visitor's own name, else the quiet name the room gave them */
+const nameText = (nameIdx: number, display?: string | null) => display || pick(NAMES[nameIdx % NAMES.length]);
+function labelTag(el: HTMLElement) {
+  el.querySelector('span')!.textContent = nameText(Number(el.dataset.name), el.dataset.display);
+}
+function makeTag(id: string, nameIdx: number, color: string, isMe = false, display?: string) {
   const el = document.createElement('div');
   el.className = 'tag' + (isMe ? ' me' : '');
   el.style.setProperty('--dot', color);
   el.dataset.name = String(nameIdx);
+  if (display) el.dataset.display = display;
   el.innerHTML = `<i>${isMe ? t('me').replace('།', '') : ''}</i><span></span>`;
-  el.querySelector('span')!.textContent = pick(NAMES[nameIdx % NAMES.length]);
+  labelTag(el);
   $('tags').append(el);
   tags.set(id, el);
   return el;
+}
+/** the name over a tag: a signed-in name, or (null) the quiet one again */
+function nameTag(id: string, display: string | null) {
+  const el = tags.get(id);
+  if (!el) return;
+  if (display) el.dataset.display = display;
+  else delete el.dataset.display;
+  labelTag(el);
 }
 function bubble(id: string, emoji: string) {
   const el = tags.get(id);
@@ -613,7 +628,7 @@ function bubble(id: string, emoji: string) {
 
 let myName = Math.floor(Math.random() * NAMES.length);
 let myColor = '#bdc5ad';
-makeTag(selfTagId, myName, myColor, true);
+makeTag(selfTagId, myName, myColor, true, session.person?.name);
 
 // residents keep their seats in every room, in their own tradition's robes
 const residentAvatars = RESIDENTS.map((r, i) => {
@@ -642,7 +657,7 @@ function addRemote(v: Visitor) {
   avatar.root.rotation.y = v.yaw;
   scene.add(avatar.root);
   remotes.set(v.id, { v, avatar, target: new THREE.Vector3(v.x, 0, v.z), yaw: v.yaw, bowing: false, palmsUntil: 0, hop: new Hop() });
-  makeTag(v.id, v.name, v.color);
+  makeTag(v.id, v.name, v.color, false, v.display);
 }
 function removeRemote(id: string) {
   const r = remotes.get(id);
@@ -685,9 +700,11 @@ function onMessage(m: ServerMsg) {
         const tag = tags.get(selfTagId)!;
         tag.style.setProperty('--dot', myColor);
         tag.dataset.name = String(myName);
-        tag.querySelector('span')!.textContent = pick(NAMES[myName % NAMES.length]);
+        labelTag(tag);
       }
       m.visitors.forEach(addRemote);
+      // a new connection knows nobody: tell it who is signed in here
+      if (session.person) void sendAuth();
       $('people-cap').textContent = String(m.capacity);
       break;
     }
@@ -720,6 +737,14 @@ function onMessage(m: ServerMsg) {
       if (r) r.v.seat = m.seat;
       break;
     }
+    case 'name': {
+      // this visitor's own tag follows their session here; everyone else's, the server
+      const r = remotes.get(m.id);
+      if (!r) break;
+      r.v.display = m.display ?? undefined;
+      nameTag(m.id, m.display);
+      break;
+    }
     case 'look': {
       const r = remotes.get(m.id);
       if (!r) break;
@@ -739,6 +764,21 @@ function onMessage(m: ServerMsg) {
   }
   renderCount();
 }
+
+// ---- signed in: the name over this visitor ------------------------------
+async function sendAuth() {
+  const token = await session.token();
+  // signed in but the token can't be renewed just now (offline): leave things as they are
+  if (token) net?.auth(token);
+}
+let signedIn = !!session.person;
+session.onChange((p) => {
+  nameTag(selfTagId, p?.name || null);
+  if (!!p === signedIn) return;
+  signedIn = !!p;
+  if (p) void sendAuth();
+  else net?.auth(null);
+});
 
 function renderCount() {
   const n = net?.status === 'online' ? remotes.size + 1 : 1;
@@ -886,7 +926,7 @@ function renderLang() {
   $('temple-name').textContent = pick(temple.name);
   $('temple-place').textContent = pick(temple.place);
   for (const [, el] of tags) {
-    el.querySelector('span')!.textContent = pick(NAMES[Number(el.dataset.name) % NAMES.length]);
+    labelTag(el);
     if (el.classList.contains('me')) el.querySelector('i')!.textContent = t('me').replace('།', '');
   }
   mala.renderCount();
@@ -917,12 +957,17 @@ accountUi({ settings: dlgSettings, toast });
 $('btn-people').addEventListener('click', () => {
   const list = $('people-list');
   list.innerHTML = '';
-  const entries: [number, string, boolean][] = [[myName, myColor, true], ...[...remotes.values()].map((r) => [r.v.name, r.v.color, false] as [number, string, boolean]), ...RESIDENTS.map((r) => [r.name, r.color, false] as [number, string, boolean])];
-  for (const [name, color, isMe] of entries) {
+  type Entry = [number, string, boolean, string | undefined];
+  const entries: Entry[] = [
+    [myName, myColor, true, session.person?.name],
+    ...[...remotes.values()].map((r): Entry => [r.v.name, r.v.color, false, r.v.display]),
+    ...RESIDENTS.map((r): Entry => [r.name, r.color, false, undefined]),
+  ];
+  for (const [name, color, isMe, display] of entries) {
     const li = document.createElement('li');
     li.innerHTML = '<i></i><span></span>';
     li.querySelector('i')!.style.setProperty('--dot', color);
-    li.querySelector('span')!.textContent = pick(NAMES[name % NAMES.length]) + (isMe ? ` (${t('me')})` : '');
+    li.querySelector('span')!.textContent = nameText(name, display) + (isMe ? ` (${t('me')})` : '');
     list.append(li);
   }
   dlgPeople.showModal();

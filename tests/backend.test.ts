@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isApiRoute } from '../shared/api';
+import { NAME_MAX, displayName, isApiRoute } from '../shared/api';
 import { BackendError, expiresAt, needsNames, renewIn, splitName } from '../src/backend';
 
 // Signing in as on webuddhist.com (src/session.ts): what the Worker passes on to the
@@ -53,5 +53,24 @@ describe('needsNames', () => {
     expect(needsNames(new BackendError(422, 'value is not a valid email'))).toBe(false);
     expect(needsNames(new BackendError(401, 'First name and last name are required for a new profile'))).toBe(false);
     expect(needsNames(new Error('x'))).toBe(false);
+  });
+});
+
+describe('displayName', () => {
+  it('takes the chosen display name, else first and last name', () => {
+    expect(displayName({ display_name: 'Ani Pema', firstname: 'Pema', lastname: 'Dolma' })).toBe('Ani Pema');
+    expect(displayName({ display_name: '  ', firstname: 'Pema', lastname: 'Dolma' })).toBe('Pema Dolma');
+    expect(displayName({ firstname: 'Pema', lastname: null })).toBe('Pema');
+    expect(displayName({ firstname: 'བསྟན་འཛིན་', lastname: 'ཀུན་བཟང་' })).toBe('བསྟན་འཛིན་ ཀུན་བཟང་');
+  });
+  it('is null when there is no name', () => {
+    expect(displayName({})).toBeNull();
+    expect(displayName({ firstname: ' ', lastname: '' })).toBeNull();
+  });
+  it('drops control and formatting characters, folds spaces, and cuts long names', () => {
+    const zw = String.fromCharCode(0x200b), rtl = String.fromCharCode(0x202e);
+    expect(displayName({ display_name: `Pe${zw}ma\n  \tLocal${rtl}` })).toBe('Pema Local');
+    const long = displayName({ display_name: '😀'.repeat(60) })!;
+    expect([...long]).toHaveLength(NAME_MAX);
   });
 });

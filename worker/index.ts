@@ -4,7 +4,7 @@
 // Mirrors the observed sansatemple behaviour: 100 rooms, 100 visitors each,
 // seat reservations, and practice events relayed to everyone in the room.
 import { DurableObject } from 'cloudflare:workers';
-import { isApiRoute } from '../shared/api';
+import { displayName, isApiRoute } from '../shared/api';
 import { isFlower } from '../shared/offerings';
 import { isDress, isWho } from '../shared/looks';
 import { ALL_ROOM_IDS, ROOM_CAPACITY as CAPACITY, SEATING, parseRoom } from '../shared/rooms';
@@ -43,9 +43,15 @@ interface Visitor {
   who?: string; dress?: string;
   /** proximity voice: 0 off, 1 listening (sound on), 2 speaking (mic live) */
   voice?: 0 | 1 | 2;
+  /** a signed-in visitor's name, as the WeBuddhist backend has it (never what the client says) */
+  display?: string;
 }
 /** per-socket state, kept as a hibernation attachment */
-interface Attachment { room: string; v: Visitor; lastMove: number; joined: number }
+interface Attachment {
+  room: string; v: Visitor; lastMove: number; joined: number;
+  /** the last sign-in check: when it was asked for, and which one (a later one wins) */
+  authAt?: number; authSeq?: number;
+}
 
 // clients ping every 20s; the runtime answers without waking the room, and an
 // alarm sweeps sockets that went silent (e.g. a handshake abandoned mid-reload)
@@ -104,6 +110,27 @@ async function toBackend(req: Request, url: URL, env: Env): Promise<Response> {
     return out;
   } catch {
     return Response.json({ detail: 'Backend unavailable' }, { status: 502, headers: { 'cache-control': 'no-store' } });
+  }
+}
+
+/** at most one sign-in check per visitor in this long: each one asks the backend */
+const AUTH_GAP_MS = 3000;
+const TOKEN_MAX = 4096;
+
+/**
+ * Who a backend access token belongs to: their name, or null when the backend turns the token
+ * down. Undefined when the backend couldn't be asked, so nothing changes.
+ */
+async function nameFor(token: string, env: Env): Promise<string | null | undefined> {
+  try {
+    const res = await fetch(new URL('/api/v1/users/info', env.BACKEND_URL), {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+    });
+    if (res.status === 401 || res.status === 403) return null;
+    if (!res.ok) return undefined;
+    return displayName((await res.json()) as Parameters<typeof displayName>[0]);
+  } catch {
+    return undefined;
   }
 }
 
@@ -261,6 +288,33 @@ export class Room extends DurableObject<Env> {
         if (data.length > RTC_MAX) break;
         const peer = this.sockets().find((s) => this.attachment(s)?.v.id === m.to);
         try { peer?.send(`{"type":"rtc","from":${JSON.stringify(v.id)},"data":${data}}`); } catch { /* peer closing */ }
+        break;
+      }
+      case 'auth': {
+        // signed in (a backend access token) or out (null): the name over the visitor follows,
+        // checked with the backend, so nobody can show a name that isn't theirs
+        if (m.token === null) {
+          a.authSeq = (a.authSeq ?? 0) + 1;
+          if (v.display === undefined) { ws.serializeAttachment(a); break; }
+          delete v.display;
+          ws.serializeAttachment(a);
+          this.broadcast({ type: 'name', id: v.id, display: null });
+          break;
+        }
+        const now = Date.now();
+        if (typeof m.token !== 'string' || !m.token || m.token.length > TOKEN_MAX || now - (a.authAt ?? 0) < AUTH_GAP_MS) break;
+        const seq = (a.authSeq ?? 0) + 1;
+        Object.assign(a, { authAt: now, authSeq: seq });
+        ws.serializeAttachment(a);
+        const name = await nameFor(m.token, this.env);
+        // the visitor may have moved, left or signed out while the backend answered: start from now
+        const fresh = this.attachment(ws);
+        if (name === undefined || !fresh || fresh.gone || fresh.authSeq !== seq) break;
+        if ((fresh.v.display ?? null) === name) break;
+        if (name) fresh.v.display = name;
+        else delete fresh.v.display;
+        ws.serializeAttachment(fresh);
+        this.broadcast({ type: 'name', id: fresh.v.id, display: name });
         break;
       }
       case 'leave':

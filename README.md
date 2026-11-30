@@ -25,6 +25,7 @@ It works as webuddhist.com does it, against the same WeBuddhist backend:
 - **Google and Apple** go through Firebase only to prove who someone is. The Firebase ID token is traded at `/api/v1/auth/firebase/exchange` for the backend's own tokens, and Firebase is let go (it is kept in memory only).
 - **The session** is the backend's tokens. The refresh token is kept in localStorage, so a visitor signs in once on a device. The access token it buys (`/api/v1/auth/refresh-token`) lives in memory and is renewed a minute before it expires. A refresh token the backend refuses (they last 30 days) signs the visitor out.
 - **The Worker** passes `/api/...` on to the backend (`BACKEND_URL` in `wrangler.jsonc`), the way webuddhist.com's own server does. Only the calls the temple makes pass (`shared/api.ts`). Add a path there before calling a new one.
+- **The name over a signed-in visitor:** once connected, the client sends its access token over the presence socket (`auth`, never in the URL). The room asks the backend whose it is (`/users/info`) and shows that name to everyone in the room: the account's display name, else first and last name, at most 40 characters. A token the backend turns down, or signing out, brings back the room's quiet name. At most one check per visitor every 3 s.
 - **Using it:** `session` in `src/session.ts`: `session.person`, `await session.token()` (a current access token for `Authorization: Bearer …`), `session.api(method, path)`, `session.onChange(fn)`.
 
 Setup:
@@ -65,7 +66,7 @@ A single Worker (`worker/index.ts`, config in `wrangler.jsonc`) serves the built
 | 108-bead mala overlay with bead/round counter | ✅ |
 | Offer incense at the burner; smoke visible to everyone | ✅ (no queue yet) |
 | 100 rooms × 100 visitors, room picker with live counts | ✅ |
-| Presence: names, moves, poses and practices synced live | ✅ |
+| Presence: names, moves, poses and practices synced live; a signed-in visitor's own name over them | ✅ |
 | Day/night by temple clock (06:00–18:00) | ✅ |
 | Personal chanting + communal dawn (05:00) and evening (18:00) prayers | ✅ synthesized drone placeholder |
 | Sound settings: ambient / effects / chanting volume, background playback | ✅ |
