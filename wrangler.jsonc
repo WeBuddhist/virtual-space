@@ -7,8 +7,11 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/presence", "/rooms", "/ice"]
+    "run_worker_first": ["/presence", "/rooms", "/ice", "/api/*"]
   },
+  // the WeBuddhist backend that /api passes sign-in calls on to (worker/index.ts);
+  // for local development, BACKEND_URL=https://test.api.webuddhist.com in .dev.vars
+  "vars": { "BACKEND_URL": "https://api.webuddhist.com" },
   "durable_objects": {
     "bindings": [
       { "name": "ROOM", "class_name": "Room" },

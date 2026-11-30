@@ -17,13 +17,21 @@ Open http://localhost:5173. Open a second tab to see another visitor.
 
 ### Sign in (optional)
 
-Visitors can sign in from the top of Settings with Firebase Authentication (Google, or an email and password). The temple is the same without signing in.
+Visitors can sign in from the top of Settings with their WeBuddhist account, the same one as on webuddhist.com: Google, Apple, or an email and password. A new account can be made here too, and a forgotten password reset (its link opens on webuddhist.com). The temple is the same without signing in.
 
-- **Turn it on:** copy `.env.example` to `.env.local` and fill in the Firebase web app's config. For production, set the same `VITE_FIREBASE_*` names as build variables in Workers Builds. With no config, no sign-in is offered.
-- **In the Firebase console:** enable the Google and Email/Password providers, and add `space.webuddhist.com` to the authorized domains.
-- **Staying signed in:** Firebase keeps the session on the device (IndexedDB) and renews the ID token as it expires, so a visitor signs in once.
-- **Using it:** `account` in `src/account.ts`: `account.person`, `await account.token()` (a current ID token for `Authorization: Bearer …`), `account.onChange(fn)`.
-- **Cost:** the Firebase SDK (about 34 kB gzipped) is fetched only by visitors who open the sign-in sheet or were signed in last time.
+It works as webuddhist.com does it, against the same WeBuddhist backend:
+
+- **Email and password** go straight to the backend (`/api/v1/auth/login`, `/register`).
+- **Google and Apple** go through Firebase only to prove who someone is. The Firebase ID token is traded at `/api/v1/auth/firebase/exchange` for the backend's own tokens, and Firebase is let go (it is kept in memory only).
+- **The session** is the backend's tokens. The refresh token is kept in localStorage, so a visitor signs in once on a device. The access token it buys (`/api/v1/auth/refresh-token`) lives in memory and is renewed a minute before it expires. A refresh token the backend refuses (they last 30 days) signs the visitor out.
+- **The Worker** passes `/api/...` on to the backend (`BACKEND_URL` in `wrangler.jsonc`), the way webuddhist.com's own server does. Only the calls the temple makes pass (`shared/api.ts`). Add a path there before calling a new one.
+- **Using it:** `session` in `src/session.ts`: `session.person`, `await session.token()` (a current access token for `Authorization: Bearer …`), `session.api(method, path)`, `session.onChange(fn)`.
+
+Setup:
+
+- **Firebase (Google and Apple):** the `VITE_FIREBASE_*` values of webuddhist.com's own Firebase project (see `.env.example`), in `.env.local` for development and as build variables in Workers Builds for production. Without them only email sign-in is offered. In that project, add `space.webuddhist.com` to Authentication → Settings → Authorized domains.
+- **Backend for local development:** `BACKEND_URL=https://test.api.webuddhist.com` in `.dev.vars` (production uses `https://api.webuddhist.com`).
+- **Cost:** the Firebase SDK (about 30 kB gzipped) is fetched only when the sign-in sheet opens.
 
 ### Phones
 
@@ -37,8 +45,8 @@ A touch screen whose short side is at most 900 px loads a lighter temple (`src/k
 
 ## Deploy (Cloudflare)
 
-A single Worker (`worker/index.ts`, config in `wrangler.jsonc`) serves the built site, `/rooms`, and the
-`/presence` WebSocket. Each room is a Durable Object with hibernating WebSockets, and a `Lobby` object keeps the room counts.
+A single Worker (`worker/index.ts`, config in `wrangler.jsonc`) serves the built site, `/rooms`, the
+`/presence` WebSocket, and `/api` (the sign-in calls, passed on to the WeBuddhist backend). Each room is a Durable Object with hibernating WebSockets, and a `Lobby` object keeps the room counts.
 
 - **Production:** Cloudflare Workers Builds watches `main` on GitHub, runs `npm run build`, then `npx wrangler deploy`.
 - **Domain:** `space.webuddhist.com` is declared as a custom domain in `wrangler.jsonc`, so deploying creates the DNS record.
@@ -82,8 +90,11 @@ src/net.ts       presence client
 src/audio.ts     Web Audio synthesis (wind, birds, bowl, wood fish, mala, chant)
 src/overlays.ts  mala and wood fish
 src/i18n.ts      English / Tibetan strings
-src/account.ts   optional sign-in: the Settings row, the sign-in sheet, account.token()
-src/auth.ts      Firebase Authentication, loaded only when needed
+src/session.ts   the signed-in visitor: the WeBuddhist backend's tokens, kept and renewed
+src/account.ts   the account row in Settings and the sign-in sheet
+src/firebase.ts  Google and Apple through Firebase, traded for the backend's tokens
+src/backend.ts   calls to the WeBuddhist backend at /api
+shared/api.ts    the backend calls the Worker passes through
 worker/          Cloudflare Worker + Durable Objects (rooms, lobby)
 ```
 

@@ -1,7 +1,8 @@
-// The Firebase project that signing in uses, read from the build's environment: `.env.local`
-// in development, the build's variables in production (see `.env.example`). A web app's
-// Firebase config is public by design (it names the project; Firebase's rules guard the data),
-// so it may also live in a committed `.env`. With no config the temple simply offers no sign-in.
+// webuddhist.com's Firebase project, which Google and Apple sign-in go through (the backend
+// only accepts its tokens), read from the build's environment: `.env.local` in development,
+// the build's variables in production (see `.env.example`). A web app's Firebase config is
+// public by design, so it may also live in a committed `.env`. With none, only email
+// sign-in is offered.
 
 const env = import.meta.env;
 

@@ -1,101 +1,55 @@
-import type { Person } from './auth';
-import { FIREBASE_CONFIG } from './firebase-config';
+import { BackendError, needsNames } from './backend';
+import type { Provider } from './firebase';
 import { onLangChange, t, type Key } from './i18n';
+import { session, type Person } from './session';
 
-// Signing in, which is optional: the temple is the same without it. Sign-in is Firebase
-// Authentication (Google, or an email and password), offered at the top of Settings.
-//
-// A visitor who signed in stays signed in on this device: Firebase keeps the session and
-// renews its token (src/auth.ts). The Firebase SDK is fetched only for visitors who open the
-// sign-in sheet or were signed in last time (a mark in localStorage says so), so everyone
-// else never downloads it.
-//
-// Anything that needs to know who is here, now or later, uses `account`:
-//   account.person               the signed-in visitor, or null
-//   await account.token()        a current Firebase ID token (`Authorization: Bearer …`), or null
-//   account.onChange(fn)         on every sign-in and sign-out
+// The account row at the top of Settings and the sign-in sheet. Signing in is optional (the
+// temple is the same without it) and works as on webuddhist.com, with the same WeBuddhist
+// account: Google or Apple, or an email and password; a new account can be made here, and a
+// forgotten password reset (the link opens on webuddhist.com). The session is src/session.ts.
 
-type Sdk = typeof import('./auth');
+type Mode = 'signin' | 'create' | 'names';
+type Via = 'email' | 'create' | 'provider' | 'reset';
 
-const MARK = 'webuddhist.signedIn';
-const marked = () => { try { return localStorage.getItem(MARK) === '1'; } catch { return false; } };
-const mark = (on: boolean) => {
-  try { if (on) localStorage.setItem(MARK, '1'); else localStorage.removeItem(MARK); } catch { /* storage unavailable */ }
-};
-
-let sdk: Sdk | null = null;
-let loading: Promise<Sdk> | null = null;
-let person: Person | null = null;
-/** false until Firebase has said whether this device's saved session is still good */
-let ready = !FIREBASE_CONFIG || !marked();
-const listeners = new Set<(p: Person | null) => void>();
-const changed = () => listeners.forEach((fn) => fn(person));
-
-function load(): Promise<Sdk> {
-  loading ??= import('./auth').then((m) => {
-    sdk = m;
-    m.watch((p) => {
-      person = p;
-      ready = true;
-      mark(!!p);
-      changed();
-    });
-    return m;
-  }, (e) => {
-    loading = null; // offline, say: the next attempt fetches it again
-    throw e;
-  });
-  return loading;
-}
-
-export const account = {
-  /** whether this build can sign in at all (a Firebase project is configured) */
-  available: !!FIREBASE_CONFIG,
-  get person() { return person; },
-  get ready() { return ready; },
-  /** the signed-in visitor's Firebase ID token, renewed as it expires; null when signed out */
-  async token(): Promise<string | null> {
-    if (!FIREBASE_CONFIG || (ready && !person)) return null;
-    return (await load()).idToken();
-  },
-  onChange(fn: (p: Person | null) => void) {
-    listeners.add(fn);
-    return () => { listeners.delete(fn); };
-  },
-};
-
-// someone signed in last time is signed in again as the temple opens
-if (!ready) load().catch(() => { ready = true; changed(); });
-
-const ERRORS: Record<string, Key | null> = {
-  'auth/invalid-credential': 'authWrong',
-  'auth/invalid-login-credentials': 'authWrong',
-  'auth/wrong-password': 'authWrong',
-  'auth/user-not-found': 'authWrong',
-  'auth/invalid-email': 'authBadEmail',
-  'auth/missing-email': 'authNeedEmail',
-  'auth/missing-password': 'authNeedPassword',
-  'auth/email-already-in-use': 'authInUse',
-  'auth/weak-password': 'authWeak',
-  'auth/too-many-requests': 'authTooMany',
-  'auth/network-request-failed': 'authNetwork',
+const FIREBASE_ERRORS: Record<string, Key | null> = {
   'auth/popup-blocked': 'authPopup',
+  'auth/network-request-failed': 'authNetwork',
+  'auth/too-many-requests': 'authTooMany',
   'auth/operation-not-allowed': 'authOff',
   'auth/admin-restricted-operation': 'authOff',
   'auth/unauthorized-domain': 'authOff',
-  // the visitor closed the Google window: nothing to say
+  'auth/account-exists-with-different-credential': 'authOtherWay',
+  // the visitor closed the window: nothing to say
   'auth/popup-closed-by-user': null,
   'auth/cancelled-popup-request': null,
   'auth/user-cancelled': null,
 };
-function errorKey(e: unknown): Key | null {
+
+/** what to tell the visitor about a failed attempt, or null for nothing */
+function errorKey(e: unknown, via: Via): Key | null {
+  if (e instanceof BackendError) {
+    if (e.status === 0) return 'authNetwork';
+    if (e.status === 429) return 'authTooMany';
+    if (e.status >= 500) return 'authUnavailable';
+    if (via === 'email' && e.status === 401) return 'authWrong';
+    // the backend's answer for an email no account uses, at login and at a reset
+    if ((via === 'email' || via === 'reset') && e.status === 404) return 'authNoAccount';
+    // a reset for an account that signs in with Google or Apple, so has no password
+    if (/registration source mismatch/i.test(e.detail)) return 'authOtherWay';
+    if (via === 'create' && /already exists/i.test(e.detail)) return 'authInUse';
+    if (/between 8 and 20/i.test(e.detail)) return 'authPasswordRule';
+    if (via === 'provider' && e.status === 403) return 'authUnverified';
+    console.warn('sign-in failed', e.status, e.detail);
+    return 'authFailed';
+  }
   const code = (e as { code?: string } | null)?.code ?? '';
-  if (code in ERRORS) return ERRORS[code];
+  if (code in FIREBASE_ERRORS) return FIREBASE_ERRORS[code];
   console.warn('sign-in failed', e);
   return 'authFailed';
 }
 
 const initial = (s: string) => ([...s.trim()][0] ?? '?').toUpperCase();
+const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
 export interface AccountUiOptions {
   /** the Settings sheet, which holds the account row and closes when the sign-in sheet opens */
@@ -103,32 +57,28 @@ export interface AccountUiOptions {
   toast(msg: string): void;
 }
 
-/** the account row in Settings and the sign-in sheet */
 export function accountUi(o: AccountUiOptions) {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  $('account-section').hidden = !account.available;
-  if (!account.available) return;
-
   const signInRow = $<HTMLButtonElement>('btn-signin');
   const meRow = $('account-me');
   const dlg = $<HTMLDialogElement>('dlg-signin');
   const form = $<HTMLFormElement>('signin-form');
+  const first = $<HTMLInputElement>('signin-first');
+  const last = $<HTMLInputElement>('signin-last');
   const email = $<HTMLInputElement>('signin-email');
   const password = $<HTMLInputElement>('signin-password');
   const submit = $<HTMLButtonElement>('signin-submit');
-  const google = $<HTMLButtonElement>('signin-google');
+  const providers = [...dlg.querySelectorAll<HTMLButtonElement>('[data-provider]')];
   const modeBtn = $<HTMLButtonElement>('signin-mode');
   const resetBtn = $<HTMLButtonElement>('signin-reset');
   const msg = $('signin-msg');
-  let creating = false;
+  let mode: Mode = 'signin';
   let busy = false;
   let said: { key: Key; ok: boolean; vars?: Record<string, string> } | null = null;
 
   function renderRow() {
-    const p = account.person;
+    const p = session.person;
     signInRow.hidden = !!p;
-    // while a saved session is being restored, signing in again makes no sense
-    signInRow.disabled = !account.ready;
     meRow.hidden = !p;
     if (!p) return;
     const name = p.name || p.email || t('signedIn');
@@ -146,11 +96,16 @@ export function accountUi(o: AccountUiOptions) {
   }
 
   function renderForm() {
-    $('signin-title').textContent = t(creating ? 'createAccount' : 'signIn');
-    submit.textContent = t(creating ? 'createAccount' : 'signIn');
-    modeBtn.textContent = t(creating ? 'haveAccount' : 'newHere');
-    resetBtn.hidden = creating;
-    password.autocomplete = creating ? 'new-password' : 'current-password';
+    const titles: Record<Mode, Key> = { signin: 'signIn', create: 'createAccount', names: 'namesTitle' };
+    $('signin-title').textContent = t(titles[mode]);
+    $('signin-sub').textContent = t(mode === 'names' ? 'namesSub' : 'signInSub');
+    submit.textContent = t(mode === 'signin' ? 'signIn' : mode === 'create' ? 'createAccount' : 'continue');
+    modeBtn.textContent = t(mode === 'signin' ? 'newHere' : mode === 'create' ? 'haveAccount' : 'back');
+    $('signin-providers').hidden = mode === 'names' || !session.providers;
+    $('signin-names').hidden = mode === 'signin';
+    $('signin-creds').hidden = mode === 'names';
+    resetBtn.hidden = mode !== 'signin';
+    password.autocomplete = mode === 'create' ? 'new-password' : 'current-password';
     msg.hidden = !said;
     msg.classList.toggle('ok', !!said?.ok);
     if (said) msg.textContent = t(said.key, said.vars);
@@ -160,21 +115,32 @@ export function accountUi(o: AccountUiOptions) {
     renderForm();
   }
   const need = (key: Key, input: HTMLInputElement) => { say(key); input.focus(); };
+  function setMode(next: Mode) {
+    mode = next;
+    say(null);
+  }
   function setBusy(on: boolean) {
     busy = on;
-    for (const b of [submit, google, modeBtn, resetBtn]) b.disabled = on;
+    for (const b of [submit, modeBtn, resetBtn, ...providers]) b.disabled = on;
     form.setAttribute('aria-busy', String(on));
   }
 
-  async function finish(signingIn: Promise<Person>) {
+  async function finish(signingIn: Promise<Person>, via: Via) {
     setBusy(true);
     try {
       const p = await signingIn;
       dlg.close();
       form.reset();
+      mode = 'signin';
       o.toast(t('signedInAs', { name: p.name || p.email || '' }));
     } catch (e) {
-      say(errorKey(e));
+      // a new Google or Apple account the provider gave no name for: ask for one
+      if (needsNames(e)) {
+        setMode('names');
+        first.focus();
+        return;
+      }
+      say(errorKey(e, via));
     } finally {
       setBusy(false);
     }
@@ -182,69 +148,74 @@ export function accountUi(o: AccountUiOptions) {
 
   signInRow.addEventListener('click', () => {
     o.settings.close();
-    creating = false;
-    say(null);
+    setMode('signin');
     dlg.showModal();
-    // fetch the SDK while they choose, so the Google window can open straight from the click
-    load().catch(() => say('authNetwork'));
+    // fetch Firebase while they choose, so Google's or Apple's window opens straight from the click
+    session.preload().catch(() => { /* said if they press Google or Apple */ });
   });
 
-  google.addEventListener('click', () => {
+  for (const b of providers) b.addEventListener('click', () => {
     if (busy) return;
     say(null);
-    // the browser only allows the window from within the click, so call it now if the SDK is here
-    finish(sdk ? sdk.withGoogle() : load().then((m) => m.withGoogle()));
+    finish(session.withProvider(b.dataset.provider as Provider), 'provider');
   });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     if (busy) return;
+    const f = first.value.trim();
+    const l = last.value.trim();
     const em = email.value.trim();
     const pw = password.value;
-    if (!em) return need('authNeedEmail', email);
-    if (!pw) return need('authNeedPassword', password);
-    if (creating && pw.length < 6) return need('authWeak', password);
+    if (mode !== 'signin' && !f) return need('authNeedName', first);
+    if (mode !== 'signin' && !l) return need('authNeedName', last);
     say(null);
-    finish(load().then((m) => (creating ? m.createWithEmail(em, pw) : m.withEmail(em, pw))));
+    if (mode === 'names') return void finish(session.withNames(f, l), 'provider');
+    if (!em) return need('authNeedEmail', email);
+    if (!looksLikeEmail(em)) return need('authBadEmail', email);
+    if (!pw) return need('authNeedPassword', password);
+    if (mode === 'create' && (pw.length < 8 || pw.length > 20)) return need('authPasswordRule', password);
+    if (mode === 'create') finish(session.register(f, l, em, pw), 'create');
+    else finish(session.withEmail(em, pw), 'email');
   });
 
   modeBtn.addEventListener('click', () => {
-    creating = !creating;
-    say(null);
+    if (mode === 'names') session.cancelNames();
+    setMode(mode === 'signin' ? 'create' : 'signin');
   });
 
   resetBtn.addEventListener('click', async () => {
     if (busy) return;
     const em = email.value.trim();
     if (!em) return need('authNeedEmail', email);
+    if (!looksLikeEmail(em)) return need('authBadEmail', email);
     setBusy(true);
     try {
-      await (await load()).resetPassword(em);
+      await session.resetPassword(em);
       say('resetSent', true, { email: em });
     } catch (e) {
-      say(errorKey(e));
+      say(errorKey(e, 'reset'));
     } finally {
       setBusy(false);
     }
   });
 
-  $('btn-signout').addEventListener('click', async () => {
-    try {
-      await (await load()).signOut();
-      o.toast(t('signedOut'));
-    } catch (e) {
-      console.warn('sign-out failed', e);
-      o.toast(t('authFailed'));
-    }
+  $('btn-signout').addEventListener('click', () => {
+    session.signOut();
+    o.toast(t('signedOut'));
   });
 
+  dlg.addEventListener('close', () => {
+    // closing half-way through naming a new account lets Firebase's word go
+    if (mode === 'names') session.cancelNames();
+  });
   // a tap outside the sheet closes it (not one on its own padding, which is easy to hit while typing)
   dlg.addEventListener('click', (e) => {
     const r = dlg.getBoundingClientRect();
     if (e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dlg.close();
   });
 
-  account.onChange(renderRow);
+  session.onChange(renderRow);
   onLangChange(() => { renderRow(); renderForm(); });
   renderRow();
   renderForm();

@@ -1,8 +1,10 @@
 // Cloudflare Worker: serves the built site, routes /presence to one Durable Object
-// per room, and answers /rooms from a single Lobby object that rooms report to.
+// per room, answers /rooms from a single Lobby object that rooms report to, and passes
+// the sign-in calls at /api on to the WeBuddhist backend.
 // Mirrors the observed sansatemple behaviour: 100 rooms, 100 visitors each,
 // seat reservations, and practice events relayed to everyone in the room.
 import { DurableObject } from 'cloudflare:workers';
+import { isApiRoute } from '../shared/api';
 import { isFlower } from '../shared/offerings';
 import { isDress, isWho } from '../shared/looks';
 import { ALL_ROOM_IDS, ROOM_CAPACITY as CAPACITY, SEATING, parseRoom } from '../shared/rooms';
@@ -14,6 +16,8 @@ interface Env {
   /** optional Cloudflare Realtime TURN key (wrangler secret put …); without it voice uses STUN only */
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
+  /** the WeBuddhist backend that /api is passed on to (wrangler.jsonc vars; .dev.vars to change it locally) */
+  BACKEND_URL: string;
 }
 
 const NAME_COUNT = 24;
@@ -69,6 +73,40 @@ async function iceServers(env: Env) {
   }
 }
 
+/** request headers the backend needs; nothing else (cookies included) leaves this Worker */
+const API_HEADERS = ['authorization', 'content-type', 'accept', 'accept-language'];
+
+/**
+ * /api, as webuddhist.com's own server does it: the request goes to the backend unchanged and
+ * its answer comes back unchanged, so the client talks to the backend as if it were here. Only
+ * the calls the temple makes (shared/api.ts) pass; anything else is not found.
+ */
+async function toBackend(req: Request, url: URL, env: Env): Promise<Response> {
+  if (!isApiRoute(req.method, url.pathname)) return Response.json({ detail: 'Not Found' }, { status: 404 });
+  const headers = new Headers();
+  for (const h of API_HEADERS) {
+    const v = req.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  // the visitor's address, for the backend's own logs and limits (or every request is Cloudflare's)
+  const ip = req.headers.get('cf-connecting-ip');
+  if (ip) headers.set('x-forwarded-for', ip);
+  try {
+    const res = await fetch(new URL(url.pathname + url.search, env.BACKEND_URL), {
+      method: req.method,
+      headers,
+      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body,
+      redirect: 'manual',
+    });
+    const out = new Response(res.body, res);
+    // tokens and personal details: never cached anywhere on the way
+    out.headers.set('cache-control', 'no-store');
+    return out;
+  } catch {
+    return Response.json({ detail: 'Backend unavailable' }, { status: 502, headers: { 'cache-control': 'no-store' } });
+  }
+}
+
 const finite = (n: unknown, lim: number): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= lim;
 
 export default {
@@ -81,6 +119,7 @@ export default {
       forward.searchParams.set('room', room);
       return env.ROOM.get(env.ROOM.idFromName(room)).fetch(new Request(forward, req));
     }
+    if (url.pathname.startsWith('/api/')) return toBackend(req, url, env);
     if (url.pathname === '/ice') {
       return Response.json({ iceServers: await iceServers(env) }, { headers: { 'cache-control': 'no-store' } });
     }
