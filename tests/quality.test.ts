@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from '../src/quality';
+import { LEAF_SHARE_MIN, LOD_PIXELS, QualityGovernor, leafShare, lodLevel, pixelAngle, pixelRatioSteps, shadowDue, startStep } from '../src/quality';
 
 describe('render resolution', () => {
   it('offers steps from the screen\'s own ratio down to 1, never above 2', () => {
@@ -146,5 +146,68 @@ describe('adaptive resolution', () => {
         for (let i = 1; i < changes.length; i++) expect(changes[i] - changes[i - 1]).toBeGreaterThan(3.99);
       }
     }
+  });
+});
+
+describe('levels of detail', () => {
+  // a 1080-pixel-high view at the site's 55° field of view
+  const px = pixelAngle(55, 1080);
+  // the full mesh, then coarser copies off by 1, 2.5, 6 and 15 cm
+  const errors = [0, 0.01, 0.025, 0.06, 0.15];
+
+  it('knows how much a pixel spans', () => {
+    expect(px).toBeCloseTo(0.00096, 5);
+    // a lower render resolution makes each pixel span more
+    expect(pixelAngle(55, 540)).toBeCloseTo(px * 2, 8);
+    expect(pixelAngle(55, 0)).toBeGreaterThan(0);
+  });
+
+  it('draws the full mesh up close', () => {
+    expect(lodLevel(errors, 0, px, 0)).toBe(0);
+    expect(lodLevel(errors, 5, px, 0)).toBe(0);
+  });
+
+  it('draws coarser copies further away, never one off by more than LOD_PIXELS', () => {
+    let last = 0;
+    for (let d = 1; d <= 300; d += 1) {
+      const level = lodLevel(errors, d, px, last);
+      expect(level).toBeGreaterThanOrEqual(last);
+      expect(errors[level] / (d * px)).toBeLessThanOrEqual(LOD_PIXELS + 1e-9);
+      last = level;
+    }
+    expect(last).toBe(errors.length - 1);
+    // 2.5 cm of error is too small to see from about 20 m (17 m, and the margin)
+    expect(lodLevel(errors, 22, px, 0)).toBe(2);
+  });
+
+  it('goes coarser only with a margin, so it does not flick at the boundary', () => {
+    const edge = errors[2] / (LOD_PIXELS * px); // where level 2 just becomes acceptable
+    expect(lodLevel(errors, edge * 1.05, px, 1)).toBe(1);
+    expect(lodLevel(errors, edge * 1.05, px, 2)).toBe(2);
+    expect(lodLevel(errors, edge * 1.25, px, 1)).toBe(2);
+  });
+
+  it('a mesh with no coarser copies stays whole', () => {
+    expect(lodLevel([0], 500, px, 0)).toBe(0);
+  });
+});
+
+describe('leaf density', () => {
+  const px = pixelAngle(55, 1080);
+
+  it('draws every leaf while leaves are large enough to see', () => {
+    expect(leafShare(0.27, 5, px)).toBe(1);
+    expect(leafShare(0.27, 25, px)).toBe(1);
+  });
+
+  it('draws fewer leaves further away, as many as keep the crown covered', () => {
+    const near = leafShare(0.27, 60, px), far = leafShare(0.27, 120, px);
+    expect(near).toBeLessThan(1);
+    // twice as far, a quarter as many (each drawn twice the size)
+    expect(far).toBeCloseTo(near / 4, 6);
+  });
+
+  it('never thins a canopy past its floor', () => {
+    expect(leafShare(0.27, 5000, px)).toBe(LEAF_SHARE_MIN);
   });
 });

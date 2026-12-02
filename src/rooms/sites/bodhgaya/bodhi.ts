@@ -86,7 +86,7 @@ export function buildBodhi(rng: () => number) {
     ...mids.map((m) => ({ center: m.clone().add(new THREE.Vector3(0, 1.5, 0)), radius: 3, count: 1000 })),
     // leaves at 1.5x life size (0.27 m): life size would need ~14x as many leaves
   ], 'peepal', rng, { size: 0.65, sun: 0xffffff, shade: 0x7d8c72, flatten: 0.55 });
-  const leaves = leafCanopy.mesh;
+  const leaves = leafCanopy.group;
   const uTime = leafCanopy.uTime;
   // leaves drifting down; pilgrims wait under the tree to catch one
   const falling = fallingLeaves('peepal', { center: T, radius: 11, top: 14 }, 24, rng, 0.43);

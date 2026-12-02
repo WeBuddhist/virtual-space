@@ -280,7 +280,7 @@ export function buildGrounds(rng: () => number, area?: Box2) {
     colliders.push({ x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 });
   }
   const leaves = canopy(clusters, 'mango', rng, { size: 1.6, sun: 0x5f8f34, shade: 0x2a4a1c });
-  add(leaves.mesh);
+  add(leaves.group);
 
   // ---- the cloister -------------------------------------------------------------
   const C = CLOISTER;

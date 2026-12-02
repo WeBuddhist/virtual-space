@@ -28,6 +28,43 @@ export function shadowDue(now: number, last: number, lively: boolean) {
   return now - last >= (lively ? 28 : 95);
 }
 
+/** the angle, in radians, that one rendered pixel spans across the middle of the view */
+export function pixelAngle(fovDegrees: number, bufferHeight: number, zoom = 1) {
+  return (2 * Math.tan((fovDegrees * Math.PI) / 360)) / zoom / Math.max(1, bufferHeight);
+}
+
+/** the most a coarser level of detail may be off by on screen, in pixels: too little to see */
+export const LOD_PIXELS = 1.5;
+
+/**
+ * The level of detail to draw (0 is the full mesh): the coarsest whose error, in metres
+ * (`errors`, finest first, errors[0] = 0), spans at most LOD_PIXELS at `distance` metres,
+ * where one pixel spans `pixel` radians. Going coarser than `current` takes a margin, so a
+ * mesh standing at the boundary does not flick between two levels.
+ */
+export function lodLevel(errors: number[], distance: number, pixel: number, current: number) {
+  const span = Math.max(distance, 0.5) * pixel; // metres one pixel covers there
+  for (let i = errors.length - 1; i > 0; i--) {
+    if (errors[i] <= LOD_PIXELS * span * (i > current ? 0.85 : 1)) return i;
+  }
+  return 0;
+}
+
+/** leaves shorter than this on screen, in pixels, are drawn fewer and larger */
+export const LEAF_PIXELS = 6;
+/** the smallest share of its leaves a canopy draws, however far: each then 2.8 times the size */
+export const LEAF_SHARE_MIN = 1 / 8;
+
+/**
+ * The share of a canopy's leaves to draw, for leaves `length` metres long at `distance`:
+ * all of them while each spans LEAF_PIXELS or more, and fewer beyond. The canopy draws a
+ * random sample of that size, each leaf scaled by 1/√share, so the crown keeps its cover.
+ */
+export function leafShare(length: number, distance: number, pixel: number) {
+  const px = length / (Math.max(distance, 0.5) * pixel);
+  return Math.min(1, Math.max(LEAF_SHARE_MIN, (px / LEAF_PIXELS) ** 2));
+}
+
 /** the screen refresh rates a frame-interval estimate is snapped to */
 const REFRESH_RATES = [240, 165, 144, 120, 90, 75, 60, 50, 30];
 

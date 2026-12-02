@@ -473,7 +473,7 @@ export function buildGrounds(rng: () => number, area?: Box2) {
   }
   // every courtyard tree's leaves in one swaying instanced canopy
   const leaves = canopy(clusters, 'mango', rng, { size: 1.6, sun: 0x5f8f34, shade: 0x2a4a1c });
-  add(leaves.mesh);
+  add(leaves.group);
   for (const [x, z] of [[11, 4.6], [11, -4.6], [22, 4.6], [22, -4.6], [34, -4.8], [34, 4.8]]) {
     const p = palm(rng);
     p.position.set(x, 0, z);

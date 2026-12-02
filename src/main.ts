@@ -15,6 +15,8 @@ import { buildWorld, type Cushion } from './world';
 import { loadedPhotos, photosPending } from './kit/textures';
 import { statuesPending } from './kit/statue';
 import { MERGED_LAYER, mergeStatic } from './kit/merge';
+import { Lod } from './kit/lod';
+import { lampsOnlyWhereTheyReach } from './kit/lights';
 import { wantsSmallArea } from './kit/area';
 import { setSplats, withSpark } from './kit/splat';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose } from './avatar';
@@ -61,6 +63,8 @@ const roomLabel = (id: string) => {
 // No multisampling on the canvas: the scene is drawn into the composer's own targets and
 // only a full-screen quad ever reaches the canvas, so MSAA there smoothed nothing and cost
 // a four-sample resolve of every pixel, every frame.
+// before any shader compiles: lamps shade only the pixels they reach (kit/lights.ts); ?lamps=all in dev to compare
+if (!(import.meta.env.DEV && params.get('lamps') === 'all')) lampsOnlyWhereTheyReach();
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 // production skips shader error checks: every program compile is faster
 renderer.debug.checkShaderErrors = import.meta.env.DEV;
@@ -1134,6 +1138,10 @@ function refreshSunShadow(now: number, lively: boolean) {
 
 // what the camera sees this frame: avatars outside it, or seated far away, animate less often
 const view = { frustum: new THREE.Frustum(), eye: camera.position };
+// levels of detail: far buildings drawn from coarser copies, far canopies with fewer leaves
+// (kit/lod.ts). A frame that redraws the kept indoor shadows draws everything in full.
+const lod = new Lod();
+let lodFinest = true;
 const viewMatrix = new THREE.Matrix4();
 
 function frame() {
@@ -1206,6 +1214,8 @@ function frame() {
   world.update(dt, new Date());
   offerings.update(dt);
   bloom.strength = 0.06 + (1 - world.daylight) * 0.32;
+  lod.update(camera, renderer.domElement.height, lodFinest);
+  lodFinest = false;
   composer.render();
   if (first) {
     first = false;
@@ -1246,6 +1256,12 @@ const merge = import.meta.env.DEV && params.get('merge') === '0' ? { candidates:
   skip: (o) => world.site.keepUnmerged?.(o) ?? false,
 });
 const tMerge = performance.now();
+// coarser copies of the larger meshes, built in a worker while the GPU warms up below; each
+// is drawn from the moment it arrives (dev: ?lod=0 keeps everything in full, to compare)
+if (!(import.meta.env.DEV && params.get('lod') === '0')) {
+  lod.build([...world.siteRoots, ...scene.children.filter((o) => o.userData.merged)], (o) => world.site.keepUnmerged?.(o) ?? false)
+    .then((s) => console.info(`load: levels of detail for ${s.meshes} meshes in ${(performance.now() - tMerge).toFixed(0)}ms: ${(s.before / 1e3).toFixed(0)}k triangles, ${(s.finest / 1e3).toFixed(0)}k welded, ${(s.coarsest / 1e3).toFixed(0)}k at the furthest`));
+}
 for (const t of loadedPhotos()) renderer.initTexture(t);
 await renderer.compileAsync(scene, camera);
 // warm-up frame behind the veil: compiles the programs compileAsync does not cover
@@ -1268,9 +1284,9 @@ scene.traverse((o) => {
 });
 if (sunShadow) (sunShadow as THREE.LightShadow).autoUpdate = false;
 // statue models and splats swap in during the first seconds: redraw those shadows a few times
-const refreshShadows = () => fixedShadows.forEach((s) => { s.needsUpdate = true; });
+const refreshShadows = () => { fixedShadows.forEach((s) => { s.needsUpdate = true; }); lodFinest = true; };
 Promise.allSettled(statuesPending()).then(refreshShadows);
 for (const sec of [3, 8, 15, 30]) setTimeout(refreshShadows, sec * 1000);
-if (import.meta.env.DEV) Object.assign(window, { __perf: { renderer, scene, camera, composer, merge, world, THREE } });
+if (import.meta.env.DEV) Object.assign(window, { __perf: { renderer, scene, camera, composer, merge, world, lod, THREE } });
 console.info(`load: world ${(tSettle - (performance as any).__t0).toFixed(0)}ms, assets ${(tAssets - tSettle).toFixed(0)}ms, merge ${(tMerge - tAssets).toFixed(0)}ms (${merge.replaced} meshes into ${merge.merged}), gpu ${(performance.now() - tMerge).toFixed(0)}ms`);
 frame();

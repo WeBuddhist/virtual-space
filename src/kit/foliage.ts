@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import type { LeafPatch } from './lod';
 import { PEEPAL_MAX, PEEPAL_MIN, PEEPAL_OUTLINE } from './peepal-leaf';
 
-// Leafy canopies: thousands of real leaf shapes in one InstancedMesh that sways in
+// Leafy canopies: thousands of real leaf shapes, instanced in patches, that sway in
 // the wind (vertex shader), plus fluted, buttressed trunks and drifting fallen leaves.
 
 export type LeafKind = 'peepal' | 'mango';
@@ -55,21 +56,34 @@ export function leafGeometry(kind: LeafKind, size = 1, points = Infinity) {
 /** a cluster of leaves to scatter around a point */
 export interface Cluster { center: THREE.Vector3; radius: number; count: number }
 
+/** side of the square patches a canopy is cut into, so each is culled and thinned on its own */
+const PATCH = 14;
+
 /**
- * One instanced canopy for many clusters. Leaves face outward-ish, get a sun/shade
- * colour from their height, and sway in the wind via `uTime`.
+ * A canopy for many clusters. Leaves face outward-ish, get a sun/shade colour from their
+ * height, and sway in the wind via `uTime`. The leaves are cut into patches of ground, one
+ * instanced mesh each: a patch out of view is not drawn, and a far one draws a share of
+ * its leaves, larger (kit/lod.ts). Its leaves are in random order, so any share of them
+ * is spread over the whole patch.
  */
 export function canopy(clusters: Cluster[], kind: LeafKind, rng: () => number, opts: { size?: number; sun?: number; shade?: number; flatten?: number } = {}) {
-  const total = clusters.reduce((n, c) => n + c.count, 0);
+  const geometry = leafGeometry(kind, opts.size ?? 1.5, 14);
+  geometry.computeBoundingBox();
+  const length = geometry.boundingBox!.max.y - geometry.boundingBox!.min.y;
   // Bodhi leaves carry the photographed leaf (veins and all); sun/shade then tint it
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide, map: kind === 'peepal' ? peepalTexture() : null });
-  const mesh = new THREE.InstancedMesh(leafGeometry(kind, opts.size ?? 1.5, 14), mat, total);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  const map = kind === 'peepal' ? peepalTexture() : null;
+  const uTime = { value: 0 };
   const sun = new THREE.Color(opts.sun ?? 0x5a8a32), shade = new THREE.Color(opts.shade ?? 0x2c4a1c);
   let minY = Infinity, maxY = -Infinity;
   for (const c of clusters) { minY = Math.min(minY, c.center.y - c.radius); maxY = Math.max(maxY, c.center.y + c.radius); }
-  let n = 0;
+
+  // place every leaf, then sort them into their patch
+  const patches = new Map<string, { matrix: THREE.Matrix4; color: THREE.Color }[]>();
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
   for (const c of clusters) {
+    const key = `${Math.floor(c.center.x / PATCH)},${Math.floor(c.center.z / PATCH)}`;
+    let leaves = patches.get(key);
+    if (!leaves) patches.set(key, (leaves = []));
     for (let i = 0; i < c.count; i++) {
       const dir = new THREE.Vector3().randomDirection();
       dir.y *= opts.flatten ?? 0.65;
@@ -78,14 +92,11 @@ export function canopy(clusters: Cluster[], kind: LeafKind, rng: () => number, o
       e.set(rng() * Math.PI, Math.atan2(dir.x, dir.z) + (rng() - 0.5) * 1.2, rng() * Math.PI);
       q.setFromEuler(e);
       sc.setScalar(0.7 + rng() * 0.55);
-      m.compose(p, q, sc);
-      mesh.setMatrixAt(n, m);
       const k = Math.min(1, Math.max(0, (p.y - minY) / (maxY - minY + 0.01) * 0.8 + rng() * 0.35));
-      mesh.setColorAt(n, shade.clone().lerp(sun, k));
-      n++;
+      leaves.push({ matrix: new THREE.Matrix4().compose(p, q, sc), color: shade.clone().lerp(sun, k) });
     }
   }
-  mesh.receiveShadow = true;
+
   // The shadow pass would draw every leaf a second time. Instead a quarter as many blades,
   // twice the size and cut from a few triangles, throw the same dappled shade: drawn into
   // the shadow map only (they write neither colour nor depth in the main view).
@@ -94,23 +105,44 @@ export function canopy(clusters: Cluster[], kind: LeafKind, rng: () => number, o
   const shadeGeo = kind === 'peepal'
     ? leafGeometry(kind, shadeSize, 4)
     : new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [0.06, 0.2], [0, 0.48], [-0.06, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)))).scale(shadeSize, shadeSize, shadeSize);
-  const shadeLeaves = new THREE.InstancedMesh(shadeGeo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), Math.ceil(total / every));
-  for (let i = 0; i < shadeLeaves.count; i++) {
-    mesh.getMatrixAt(i * every, m);
-    shadeLeaves.setMatrixAt(i, m);
+  const shadeMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+
+  // its own shuffle, so the site's random sequence (and all it places after) stays as it was
+  let seed = 1;
+  const shuffleRng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const group = new THREE.Group();
+  for (const leaves of patches.values()) {
+    if (!leaves.length) continue;
+    for (let i = leaves.length - 1; i > 0; i--) {
+      const j = Math.floor(shuffleRng() * (i + 1));
+      [leaves[i], leaves[j]] = [leaves[j], leaves[i]];
+    }
+    // each patch its own material, for its own leaf scale (one shader program serves them all)
+    const scale = { value: 1 };
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide, map });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = uTime;
+      shader.uniforms.uLeafScale = scale;
+      shader.vertexShader = 'uniform float uTime;\nuniform float uLeafScale;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed *= uLeafScale;
+        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 1.3 + instanceMatrix[3].y;
+        float gust = 0.6 + 0.4 * sin(uTime * 0.7 + instanceMatrix[3].x * 0.05);
+        transformed.z += sin(uTime * 3.1 + ph) * 0.18 * position.y * gust;
+        transformed.x += cos(uTime * 2.3 + ph) * 0.09 * position.y * gust;`);
+    };
+    const mesh = new THREE.InstancedMesh(geometry, mat, leaves.length);
+    leaves.forEach((l, i) => { mesh.setMatrixAt(i, l.matrix); mesh.setColorAt(i, l.color); });
+    mesh.receiveShadow = true;
+    // bounds of every leaf, before any are left out
+    mesh.computeBoundingSphere();
+    mesh.userData.leaves = { total: leaves.length, length, scale } satisfies LeafPatch;
+    const shadeLeaves = new THREE.InstancedMesh(shadeGeo, shadeMat, Math.ceil(leaves.length / every));
+    for (let i = 0; i < shadeLeaves.count; i++) shadeLeaves.setMatrixAt(i, leaves[i * every].matrix);
+    shadeLeaves.castShadow = true;
+    mesh.add(shadeLeaves);
+    group.add(mesh);
   }
-  shadeLeaves.castShadow = true;
-  mesh.add(shadeLeaves);
-  const uTime = { value: 0 };
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = uTime;
-    shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 1.3 + instanceMatrix[3].y;
-      float gust = 0.6 + 0.4 * sin(uTime * 0.7 + instanceMatrix[3].x * 0.05);
-      transformed.z += sin(uTime * 3.1 + ph) * 0.18 * position.y * gust;
-      transformed.x += cos(uTime * 2.3 + ph) * 0.09 * position.y * gust;`);
-  };
-  return { mesh, uTime };
+  return { group, uTime };
 }
 
 /**

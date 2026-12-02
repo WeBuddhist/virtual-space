@@ -145,6 +145,7 @@ export function mergeStatic(roots: THREE.Object3D[], into: THREE.Object3D, opts:
     mesh.receiveShadow = first.receiveShadow;
     mesh.matrixAutoUpdate = false;
     mesh.userData.noMerge = true;
+    mesh.userData.merged = true;
     // the originals answer raycasts; this copy is only for drawing
     mesh.raycast = () => {};
     into.add(mesh);

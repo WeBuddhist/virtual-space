@@ -137,7 +137,7 @@ export function buildSurrounds(rng: () => number, area?: Box2) {
   const sash = new THREE.MeshStandardMaterial({ color: 0xe0a020, roughness: 0.8 });
   const sashGeos = BODHI.map(([x, z]) => new THREE.TorusGeometry(0.62, 0.06, 6, 18).rotateX(Math.PI / 2).translate(x, 1.7, z));
   const leaves = canopy(clusters, 'peepal', rng, { size: 1.2, sun: 0x6f9a3a, shade: 0x2f4f1e });
-  if (planted) group.add(merged(ringGeos, plaster), merged(sashGeos, sash, false), leaves.mesh);
+  if (planted) group.add(merged(ringGeos, plaster), merged(sashGeos, sash, false), leaves.group);
 
   // ---- the bell tower (ho rakhang) --------------------------------------------------------
   const B = BELL_TOWER;
