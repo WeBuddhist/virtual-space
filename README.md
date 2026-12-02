@@ -34,6 +34,15 @@ Setup:
 - **Backend for local development:** `BACKEND_URL=https://test.api.webuddhist.com` in `.dev.vars` (production uses `https://api.webuddhist.com`).
 - **Cost:** the Firebase SDK (about 30 kB gzipped) is fetched only when the sign-in sheet opens.
 
+### What is on: the notice board
+
+Each temple has a notice board of the events on WeBuddhist, standing on the way in (and marked on the map). It lists what is on now and coming up, the events held at that temple first; clicking it walks there and opens a sheet with each event's pamphlet (picture, when and where, what it is about, links) and its YouTube videos, played right there while the temple's sound goes quiet.
+
+- **Where the events come from:** the backend's public `GET /api/v1/events`, asked without a sign-in. The Worker keeps that answer a minute and gives it to every visitor who asks (`SHARED_SECONDS` in `shared/api.ts`, `worker/recent.ts`), so a busy temple asks the backend once a minute.
+- **Which temple an event belongs to:** one within 2.5 km of the event's map point, else one its place is named after (`where` in each temple's definition, `src/rooms/index.ts`). An event with no place at all may be matched by its title ("Bodhgaya 2026"). Everything else is listed after, as on elsewhere or online.
+- **Where the board stands:** `board` in a site, else a few steps ahead and to the right of where a phone arrives, so it is inside the smaller area every visitor can reach.
+- **Videos** play from YouTube's privacy-enhanced player (`youtube-nocookie.com`), with a link to YouTube for any that can't be played elsewhere. Descriptions are Markdown, rendered as text only (`src/kit/markdown.ts`).
+
 ### Phones
 
 A touch screen whose short side is at most 900 px loads a lighter temple (`src/kit/area.ts`):
@@ -95,7 +104,10 @@ src/session.ts   the signed-in visitor: the WeBuddhist backend's tokens, kept an
 src/account.ts   the account row in Settings and the sign-in sheet
 src/firebase.ts  Google and Apple through Firebase, traded for the backend's tokens
 src/backend.ts   calls to the WeBuddhist backend at /api
-shared/api.ts    the backend calls the Worker passes through
+shared/api.ts    the backend calls the Worker passes through, and which answers it shares
+src/events.ts    what is on: events read, matched to temples and ordered for a board
+src/events-ui.ts the notice board's sheet: the list, each event's pamphlet and videos
+src/noticeboard.ts the notice board in the temple, and where it stands
 worker/          Cloudflare Worker + Durable Objects (rooms, lobby)
 ```
 

@@ -14,6 +14,7 @@ export const TEMPLES: Record<TempleId, TempleDef> = {
     tradition: 'pan',
     name: { en: 'Mahabodhi Temple', bo: 'བྱང་ཆུབ་ཆེན་པོའི་མཆོད་ཁང་།' },
     place: { en: 'Bodh Gaya, Bihar, India', bo: 'རྡོ་རྗེ་གདན། རྒྱ་གར།' },
+    where: { lat: 24.6959, lon: 84.9913, names: ['Mahabodhi', 'Bodh Gaya', 'Bodhgaya'] },
     hall: {
       name: { en: 'Mahabodhi Temple', bo: 'བྱང་ཆུབ་ཆེན་པོའི་མཆོད་ཁང་།' },
       signboard: 'བྱང་ཆུབ་ཆེན་པོའི་མཆོད་ཁང་',
@@ -44,6 +45,7 @@ export const TEMPLES: Record<TempleId, TempleDef> = {
     // (docs/rooms/tibetan/reference.md). Tibetan names marked (review) await a native speaker.
     name: { en: 'Namdroling Monastery', bo: 'རྣམ་གྲོལ་གླིང་།' },
     place: { en: 'Golden Temple, Bylakuppe, Karnataka, India', bo: 'གསེར་ཁང་། བྱི་ལ་ཀུབ། རྒྱ་གར།' }, // གསེར་ཁང་ (review)
+    where: { lat: 12.4296, lon: 75.9656, names: ['Namdroling', 'Bylakuppe', 'Padmasambhava Buddhist Vihara'] },
     hall: {
       name: { en: 'Padmasambhava Buddhist Vihara (Golden Temple)', bo: 'པདྨ་འབྱུང་གནས་ཀྱི་ལྷ་ཁང་།' }, // (review)
       // the monastery's full name over the gate: Thegchog Namdrol Shedrub Dargye Ling
@@ -73,6 +75,7 @@ export const TEMPLES: Record<TempleId, TempleDef> = {
     tradition: 'theravada',
     name: { en: 'Wat Phra Si Rattana Mahathat', bo: 'ཝ་ཐི་ཕྲ་སི་རཏྣ་མ་ཧཱ་ཐཱ་ཐི།' },
     place: { en: 'Phra Buddha Chinnarat, Phitsanulok, Thailand', bo: 'ཕི་ཙ་ནུ་ལོག ཐེ་ལནྜ།' },
+    where: { lat: 16.8246, lon: 100.2594, names: ['Phra Si Rattana Mahathat', 'Buddha Chinnarat', 'Phitsanulok'] },
     hall: {
       // the image's viharn (not the ubosot); Tibetan to be reviewed by a native editor
       name: { en: 'Viharn of Phra Buddha Chinnarat', bo: 'སངས་རྒྱས་རྒྱལ་བའི་རྒྱལ་པོའི་ལྷ་ཁང་།' },
@@ -96,6 +99,7 @@ export const TEMPLES: Record<TempleId, TempleDef> = {
     tradition: 'mahayana',
     name: { en: 'Tōdai-ji', bo: 'ཐོ་དའི་ཇི།' },
     place: { en: 'Great Buddha Hall, Nara, Japan', bo: 'སངས་རྒྱས་ཆེན་པོའི་ལྷ་ཁང་། ན་ར། རི་པིན།' },
+    where: { lat: 34.689, lon: 135.8398, names: ['Tōdai-ji', 'Todaiji', '東大寺'] },
     hall: {
       // Daibutsuden; Tibetan rendering flagged for native review
       name: { en: 'Great Buddha Hall', bo: 'སངས་རྒྱས་ཆེན་པོའི་ལྷ་ཁང་།' },

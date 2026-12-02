@@ -5,6 +5,7 @@ import { daylightAt, makeSky, makeStars } from './kit/sky';
 import { templeClock } from './rooms/clock';
 import type { Box2, Cushion, Site, SiteContext, TempleDef } from './rooms/types';
 import { AREA_MARGIN, attached, inArea, trimToArea, type Trimmed } from './kit/area';
+import { boardSpot } from './noticeboard';
 
 export type { Box2, Cushion };
 
@@ -16,6 +17,8 @@ export interface World {
   floor: THREE.Object3D[];
   cushions: Cushion[];
   burner: THREE.Object3D;
+  /** the notice boards of what is on: clicking one reads it (src/noticeboard.ts) */
+  boards: THREE.Object3D[];
   colliders: Box2[];
   groundHeight(x: number, z: number): number;
   clampToBounds(p: THREE.Vector3): void;
@@ -62,6 +65,8 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
   site.burner.object.userData.noMerge = true;
   const BURNER = site.burner.position;
 
+  site.board ??= boardSpot(site);
+
   // ---- a phone's smaller area ----------------------------------------------
   const area = small ? site.area : undefined;
   if (area) {
@@ -79,7 +84,8 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
       const shared: [string, { x: number; z: number }][] = [
         ...site.cushions.map((c) => [`seat ${c.index}`, c.position] as [string, THREE.Vector3]),
         ...(site.shrines ?? []).map((s, i) => [`offering spot ${i}`, s.stand] as [string, THREE.Vector3]),
-        ['burner', site.burner.stand], ...(site.kora?.path ?? []).map((p, i) => [`kora point ${i}`, p] as [string, THREE.Vector3]),
+        ['burner', site.burner.stand], ['notice board', site.board!.at],
+        ...(site.kora?.path ?? []).map((p, i) => [`kora point ${i}`, p] as [string, THREE.Vector3]),
       ];
       for (const [what, p] of shared) if (!inArea(area, p.x, p.z)) console.warn(`small area of ${temple.id} leaves out ${what} at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     }
@@ -164,7 +170,7 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
 
   const world: World = {
     scene, site, siteRoots,
-    floor: site.floor, cushions: site.cushions, burner: site.burner.object, colliders: site.colliders,
+    floor: site.floor, cushions: site.cushions, burner: site.burner.object, boards: [], colliders: site.colliders,
     groundHeight: (x, z) => site.groundHeight(x, z),
     clampToBounds, addIncense,
     daylight: 1,
@@ -202,3 +208,4 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
   };
   return world;
 }
+

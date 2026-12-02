@@ -89,6 +89,11 @@ export interface Site {
   /** the named places the map labels (seats, shrines, the burner and the kora it marks itself) */
   landmarks?: Landmark[];
   /**
+   * The notice board of what is on (src/noticeboard.ts): the middle of its foot, and the world
+   * yaw its face looks toward, where visitors stand to read it. In the open, on the way in.
+   */
+  board?: { at: THREE.Vector3; yaw: number };
+  /**
    * Circumambulation: the path round the main shrine, clockwise (the shrine on the right),
    * whether a point is within its enclosure, and the way in from outside it.
    */
@@ -118,6 +123,11 @@ export interface TempleDef {
   name: Bilingual;
   /** where it is, shown in the room picker */
   place: Bilingual;
+  /**
+   * Where it really is: its map point, and names a place there goes by (any script). Events
+   * the backend holds here go first on its notice board (src/events.ts).
+   */
+  where: { lat: number; lon: number; names: string[] };
   hall: {
     name: Bilingual;
     signboard: string;

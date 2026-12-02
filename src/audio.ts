@@ -94,6 +94,11 @@ export class AudioEngine {
     this.emit();
   }
 
+  /** the whole temple quieter while a video plays over it (an event's, on the notice board), and back after */
+  duck(on: boolean) {
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(on ? 0.12 : 1, this.ctx.currentTime, 0.25);
+  }
+
   setLevel(bus: Bus, v: number) {
     this.levels[bus] = v;
     if (this.ctx) this.buses[bus]?.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);

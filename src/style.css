@@ -190,6 +190,57 @@ html[lang='bo'] .map-legend b { font-weight: 400; }
 .map-legend .k-offer { background: radial-gradient(circle, #fbe9ee 0 30%, #d9708a 34%); }
 .map-legend .k-burner { background: radial-gradient(circle, #fff3cf 0 30%, #e0893a 34%); }
 .map-legend .k-kora { border-radius: 2px; height: 4px; margin-top: 8px; background: repeating-linear-gradient(90deg, #f0b43c 0 5px, #14110f 5px 8px); }
+.map-frame .m-board circle { fill: #9a3a2c; stroke: #14110f; stroke-width: 0.3; }
+.map-frame .m-board .sign { fill: #f3e8d2; stroke: #f3e8d2; stroke-width: 0.25; }
+.map-legend .k-board { border-radius: 3px; background: linear-gradient(#f3e8d2 0 0) center / 9px 6px no-repeat, #9a3a2c; }
+
+/* ---------- the notice board's sheet: what is on, and each event's pamphlet ---------- */
+.ev-back { display: flex; align-items: center; gap: 2px; margin-left: -6px; padding: 6px 10px 6px 4px; border-radius: 999px; font-size: 14.5px; color: var(--chant); }
+.ev-back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ev-back:not([hidden]) + b { flex: 1; margin: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.ev-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 9px 12px 9px 9px; text-align: left; transition: background-color 0.2s; }
+.ev-row + .ev-row { box-shadow: inset 0 0.5px 0 var(--line); }
+.ev-row:hover { background: var(--fill2); }
+.ev-row > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ev-thumb { flex: none; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--fill2); }
+.ev-thumb.none { background: linear-gradient(135deg, #6e1d1b, #3a1512); }
+.ev-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ev-text strong { font-size: var(--fs-m); font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[lang='bo'] .ev-text strong { font-weight: 400; }
+.ev-text small { font-size: var(--fs-s); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-text .ev-when { color: var(--chant); font-weight: 600; font-size: 12.5px; }
+.ev-row.live .ev-when { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.ev-row.live .ev-when::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s ease-in-out infinite; }
+.ev-media { position: relative; margin: 6px 0 0; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; }
+.ev-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ev-media iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.ev-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+.chip { padding: 4px 10px; border-radius: 999px; background: var(--fill2); font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.chip.live { display: flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.chip.live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s ease-in-out infinite; }
+.ev-page h3 { margin: 12px 2px 4px; font-size: 22px; font-weight: 650; line-height: 1.25; }
+html[lang='bo'] .ev-page h3 { font-weight: 400; line-height: 1.5; }
+.ev-group { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; font-size: var(--fs-s); color: var(--soft); }
+.ev-group img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.ev-facts .row { align-items: flex-start; justify-content: flex-start; gap: 14px; }
+.ev-k { flex: none; width: 64px; color: var(--mute); font-size: var(--fs-s); padding-top: 2px; }
+.ev-v { flex: 1; line-height: 1.5; font-size: var(--fs-s); }
+.ev-video { width: 100%; justify-content: flex-start; text-align: left; transition: background-color 0.2s; }
+.ev-video:hover { background: var(--fill2); }
+.ev-video .two-line { flex: 1; min-width: 0; align-items: flex-start; text-align: left; }
+.ev-video > svg { flex: none; width: 30px; height: 30px; padding: 7px 6px 7px 8px; border-radius: 50%; background: var(--chant); fill: #14110f; stroke: none; }
+.ev-after { margin: 8px 4px 0; }
+.ev-after:empty { display: none; }
+.ev-about { margin: 0 4px; font-size: var(--fs-s); line-height: 1.6; color: var(--soft); overflow-wrap: anywhere; }
+.ev-about p, .ev-about ul, .ev-about ol { margin: 0 0 10px; }
+.ev-about ul, .ev-about ol { padding-left: 20px; }
+.ev-about li + li { margin-top: 3px; }
+.ev-about h5 { margin: 14px 0 6px; font-size: var(--fs-m); color: var(--ink); }
+.ev-about strong { color: var(--ink); font-weight: 600; }
+.ev-about a { color: var(--chant); text-decoration: underline; text-underline-offset: 3px; }
+.ev-link { color: var(--ink); text-decoration: none; }
+.ev-link svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ev-link:hover { background: var(--fill2); }
 
 /* first person with a mouse: a small ring at the centre marks what a click acts on */
 .crosshair { position: absolute; z-index: 9; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;

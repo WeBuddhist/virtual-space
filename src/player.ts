@@ -70,6 +70,8 @@ const CAM_CLEAR = 0.18;
 export interface PlayerEvents {
   onCushion(c: Cushion): void;
   onBurner(): void;
+  /** a notice board of what is on was clicked */
+  onBoard?(): void;
   onMoveStart(): void;
 }
 
@@ -280,8 +282,8 @@ export class Player {
     hold.timer = null;
     const at = this.pointers.get(id);
     const hit = at && this.pointers.size === 1 && this.dragDist <= 4 && this.enabled ? this.hitAt(at.x, at.y) : undefined;
-    // only the ground: a cushion or the burner held acts when the finger lifts, as a tap does
-    if (!hit || hit.object.userData.burner || hit.object.userData.cushion !== undefined) {
+    // only the ground: a cushion, the burner or a board held acts when the finger lifts, as a tap does
+    if (!hit || hit.object.userData.burner || hit.object.userData.board || hit.object.userData.cushion !== undefined) {
       this.hold = null;
       return;
     }
@@ -324,14 +326,14 @@ export class Player {
     if (on) this.lockMouse();
   }
 
-  /** what is under a point of the view: the burner, a cushion or the ground (with `ground`, only the ground) */
+  /** what is under a point of the view: the burner, a board, a cushion or the ground (with `ground`, only the ground) */
   private hitAt(x: number, y: number, ground = false): THREE.Intersection | undefined {
     const rect = this.el.getBoundingClientRect();
     const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
     // floors merged for drawing still answer clicks from their originals
     this.ray.layers.enable(MERGED_LAYER);
-    const targets = ground ? this.world.floor : [this.world.burner, ...this.world.cushions.map((c) => c.mesh), ...this.world.floor];
+    const targets = ground ? this.world.floor : [this.world.burner, ...this.world.boards, ...this.world.cushions.map((c) => c.mesh), ...this.world.floor];
     return this.ray.intersectObjects(targets, true)[0];
   }
 
@@ -342,6 +344,7 @@ export class Player {
     const hit = this.hitAt(cx, cy);
     if (!hit) return;
     if (hit.object.userData.burner) return this.events.onBurner();
+    if (hit.object.userData.board && this.events.onBoard) return this.events.onBoard();
     const ci = hit.object.userData.cushion;
     if (ci !== undefined) return this.events.onCushion(this.world.cushions[ci]);
     this.walkTo(hit.point);

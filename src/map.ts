@@ -14,6 +14,7 @@ export type MapAction =
   | { kind: 'offering'; spot: OfferingSpot }
   | { kind: 'burner' }
   | { kind: 'kora' }
+  | { kind: 'board' }
   | { kind: 'walk'; to: THREE.Vector3 };
 
 export interface MapOptions {
@@ -137,6 +138,15 @@ export function siteMap(o: MapOptions) {
     el('circle', { r: 1.5 * u }, g);
     el('path', { class: 'flame', d: `M 0 ${-0.75 * u} C ${0.48 * u} ${-0.1 * u} ${0.36 * u} ${0.55 * u} 0 ${0.55 * u} C ${-0.36 * u} ${0.55 * u} ${-0.48 * u} ${-0.1 * u} 0 ${-0.75 * u} Z` }, g);
   }
+  if (site.board && inside(site.board.at)) {
+    // the notice board: a little board on its posts
+    const p = site.board.at;
+    const g = el('g', { class: 'm-board', 'data-act': 'board', transform: `translate(${p.x} ${p.z})` }, marks);
+    el('title', {}, g).textContent = t('mapBoard');
+    el('circle', { r: 1.5 * u }, g);
+    el('rect', { class: 'sign', x: -0.75 * u, y: -0.6 * u, width: 1.5 * u, height: 0.95 * u, rx: 0.12 * u }, g);
+    el('path', { class: 'sign', d: `M ${-0.45 * u} ${0.35 * u} V ${0.8 * u} M ${0.45 * u} ${0.35 * u} V ${0.8 * u}` }, g);
+  }
   const labels = el('g', { class: 'labels' }, svg);
   for (const l of site.landmarks ?? []) {
     if (!inside(l.at)) continue;
@@ -179,6 +189,7 @@ export function siteMap(o: MapOptions) {
       else if (act === 'offering') a = { kind: 'offering', spot: site.shrines![i] };
       else if (act === 'burner') a = { kind: 'burner' };
       else if (act === 'kora') a = { kind: 'kora' };
+      else if (act === 'board') a = { kind: 'board' };
       else a = { kind: 'walk', to: new THREE.Vector3(Number(hit.dataset.x), 0, Number(hit.dataset.z)) };
     } else {
       const m = svg.getScreenCTM();

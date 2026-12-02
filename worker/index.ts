@@ -4,10 +4,11 @@
 // Mirrors the observed sansatemple behaviour: 100 rooms, 100 visitors each,
 // seat reservations, and practice events relayed to everyone in the room.
 import { DurableObject } from 'cloudflare:workers';
-import { displayName, isApiRoute } from '../shared/api';
+import { displayName, isApiRoute, sharedSeconds } from '../shared/api';
 import { isFlower } from '../shared/offerings';
 import { isDress, isWho } from '../shared/looks';
 import { ALL_ROOM_IDS, ROOM_CAPACITY as CAPACITY, SEATING, parseRoom } from '../shared/rooms';
+import { Recent } from './recent';
 
 interface Env {
   ASSETS: Fetcher;
@@ -82,6 +83,9 @@ async function iceServers(env: Env) {
 /** request headers the backend needs; nothing else (cookies included) leaves this Worker */
 const API_HEADERS = ['authorization', 'content-type', 'accept', 'accept-language'];
 
+/** public answers (the events on the notice boards), shared by visitors for a minute */
+const recent = new Recent();
+
 /**
  * /api, as webuddhist.com's own server does it: the request goes to the backend unchanged and
  * its answer comes back unchanged, so the client talks to the backend as if it were here. Only
@@ -89,21 +93,25 @@ const API_HEADERS = ['authorization', 'content-type', 'accept', 'accept-language
  */
 async function toBackend(req: Request, url: URL, env: Env): Promise<Response> {
   if (!isApiRoute(req.method, url.pathname)) return Response.json({ detail: 'Not Found' }, { status: 404 });
+  const shared = sharedSeconds(req.method, url.pathname, req.headers.has('authorization'));
   const headers = new Headers();
-  for (const h of API_HEADERS) {
+  // an answer kept for everyone is asked for as nobody in particular
+  for (const h of shared ? ['accept'] : API_HEADERS) {
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
   }
   // the visitor's address, for the backend's own logs and limits (or every request is Cloudflare's)
   const ip = req.headers.get('cf-connecting-ip');
-  if (ip) headers.set('x-forwarded-for', ip);
+  if (ip && !shared) headers.set('x-forwarded-for', ip);
+  const ask = () => fetch(new URL(url.pathname + url.search, env.BACKEND_URL), {
+    method: req.method,
+    headers,
+    body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body,
+    redirect: 'manual',
+  });
   try {
-    const res = await fetch(new URL(url.pathname + url.search, env.BACKEND_URL), {
-      method: req.method,
-      headers,
-      body: req.method === 'GET' || req.method === 'HEAD' ? undefined : req.body,
-      redirect: 'manual',
-    });
+    if (shared) return await recent.through(url.pathname + url.search, shared, ask);
+    const res = await ask();
     const out = new Response(res.body, res);
     // tokens and personal details: never cached anywhere on the way
     out.headers.set('cache-control', 'no-store');

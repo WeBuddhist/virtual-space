@@ -30,6 +30,8 @@ import { AudioEngine, type Bus } from './audio';
 import { InstrumentStage, Mala } from './overlays';
 import { accountUi } from './account';
 import { session } from './session';
+import { NoticeBoard } from './noticeboard';
+import { eventsUi } from './events-ui';
 
 const NAMES = [
   { en: 'Quiet Cloud', bo: 'ཞི་བའི་སྤྲིན།' }, { en: 'Gentle Wind', bo: 'དལ་བའི་རླུང་།' },
@@ -97,6 +99,11 @@ const BURNER = world.site.burner.position;
 const BURNER_STAND = world.site.burner.stand;
 const offerings = new Offerings(world.scene, world.groundHeight, world.site.shrines ?? []);
 const scene = world.scene;
+// the notice board of what is on, beside the way in (src/noticeboard.ts; its sheet is below)
+const board = new NoticeBoard(world.site.board!, world.groundHeight);
+scene.add(board.group);
+world.boards.push(board.group);
+world.colliders.push(board.collider);
 // draws Gaussian-splat objects (such as the Bodh Gaya image) within the normal scene render; desktops only
 withSpark(({ SparkRenderer }) => scene.add(new SparkRenderer({ renderer })));
 // a monk unless this visitor chose otherwise last time (the dress panel)
@@ -144,6 +151,7 @@ let koraLead: THREE.Vector3[] = [];
 const player = new Player(me, camera, world, renderer.domElement, {
   onCushion: (c) => requestSeat(c),
   onBurner: () => offerIncense(),
+  onBoard: () => readBoard(),
   // a walk the visitor starts (click or keys) ends circumambulation; its own steps don't
   onMoveStart: () => { if (!koraStepping) leavePractice(); },
 });
@@ -202,7 +210,7 @@ const dressing = wardrobe({
     frameForDressing();
   },
 });
-if (import.meta.env.DEV) Object.assign(window, { __ritro: { player, me, world, camera, offerings, audio, renderer } });
+if (import.meta.env.DEV) Object.assign(window, { __ritro: { player, me, world, camera, offerings, audio, renderer, board, readBoard: () => readBoard() } });
 
 function leavePractice() {
   if (koraOn) stopKora();
@@ -369,6 +377,37 @@ function offerShrineIncense() {
 }
 
 $('offer-incense').addEventListener('click', () => { dlgOffer.close(); offerShrineIncense(); });
+
+// ---- what is on: the notice board and its sheet (src/events-ui.ts) -------
+/** news for the visitor that waits for the loading veil to lift */
+let afterVeil: string | null = null;
+let veilUp = true;
+const eventsSheet = eventsUi({
+  dialog: $<HTMLDialogElement>('dlg-events'),
+  temple,
+  board,
+  // the temple goes quiet under an event's video, and comes back after
+  onVideo: (playing) => audio.duck(playing),
+  onLiveHere: (title) => {
+    const news = t('evLiveHere', { title });
+    if (veilUp) afterVeil = news;
+    else toast(news);
+  },
+});
+
+/** walk to the notice board, face it, and open its sheet */
+function readBoard() {
+  leavePractice();
+  if (me.root.position.distanceTo(board.stand) > 2.5) toast(t('evWalk'));
+  player.walkTo(board.stand, () => {
+    player.yaw = board.readYaw;
+    // the camera comes round behind the reader, so the board is in view when the sheet closes
+    player.camYaw = player.yaw + Math.PI;
+    // the sheet wants the mouse: give it back from the eyes view
+    if (player.mouseLook) document.exitPointerLock();
+    eventsSheet.open();
+  });
+}
 
 // ---- overlays ------------------------------------------------------------
 const practiceLayer = $('practice-layer');
@@ -806,6 +845,7 @@ const siteMapUi = siteMap({
     if (a.kind === 'seat') requestSeat(a.seat);
     else if (a.kind === 'burner') offerIncense();
     else if (a.kind === 'kora') startKora();
+    else if (a.kind === 'board') readBoard();
     else if (a.kind === 'offering') {
       // go and stand before the image, then choose what to offer there
       leavePractice();
@@ -1213,6 +1253,7 @@ function frame() {
   $('btn-incense').hidden = mode === 'bow' || me.root.position.distanceTo(BURNER) > 3.6;
   world.update(dt, new Date());
   offerings.update(dt);
+  board.update(now / 1000, 1 - world.daylight);
   bloom.strength = 0.06 + (1 - world.daylight) * 0.32;
   lod.update(camera, renderer.domElement.height, lodFinest);
   lodFinest = false;
@@ -1222,6 +1263,8 @@ function frame() {
     console.info(`load: first frame rendered at ${(performance.now() - (performance as any).__t0).toFixed(0)}ms`);
     $('loading').classList.add('fade');
     setTimeout(() => $('loading').remove(), 900);
+    veilUp = false;
+    if (afterVeil) setTimeout(() => toast(afterVeil!), 1800);
   }
   requestAnimationFrame(frame);
 }

@@ -112,7 +112,19 @@
           <li><i class="k-offer"></i><span><b data-i18n="mapOffer"></b><small data-i18n="mapOfferSub"></small></span></li>
           <li><i class="k-burner"></i><span><b data-i18n="mapBurner"></b><small data-i18n="mapBurnerSub"></small></span></li>
           <li class="if-kora"><i class="k-kora"></i><span><b data-i18n="mapKora"></b><small data-i18n="mapKoraSub"></small></span></li>
+          <li><i class="k-board"></i><span><b data-i18n="mapBoard"></b><small data-i18n="mapBoardSub"></small></span></li>
         </ul>
+      </dialog>
+
+      <!-- the notice board: what is on, and each event's pamphlet and video (src/events-ui.ts) -->
+      <dialog id="dlg-events" class="sheet events-sheet">
+        <header class="sheet-h">
+          <button class="ev-back" id="ev-back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg><span data-i18n="evBack"></span></button>
+          <b id="ev-heading" data-i18n="evTitle"></b>
+          <button class="done" data-close data-i18n="done"></button>
+        </header>
+        <div id="ev-list"></div>
+        <article class="ev-page" id="ev-page" hidden></article>
       </dialog>
 
       <dialog id="dlg-people" class="sheet">

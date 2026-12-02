@@ -23,13 +23,17 @@ function setup() {
   const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.8));
   cushion.position.set(3, 0.1, 0);
   cushion.userData.cushion = 0;
-  for (const m of [ground, cushion]) m.updateMatrixWorld();
+  // a notice board standing on the ground
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.1));
+  board.position.set(-3, 1.2, 0);
+  board.userData.board = true;
+  for (const m of [ground, cushion, board]) m.updateMatrixWorld();
   const world = {
-    scene: new THREE.Scene(), floor: [ground], cushions: [{ mesh: cushion }], burner: new THREE.Object3D(),
+    scene: new THREE.Scene(), floor: [ground], cushions: [{ mesh: cushion }], burner: new THREE.Object3D(), boards: [board],
     colliders: [], site: { cameraSolids: [] }, groundHeight: () => 0, clampToBounds: () => {},
   } as unknown as World;
   const avatar = { root: new THREE.Group(), currentPose: 'idle', speed: 0, eyes() {} } as unknown as Avatar;
-  const events = { onCushion: vi.fn(), onBurner: vi.fn(), onMoveStart: vi.fn() };
+  const events = { onCushion: vi.fn(), onBurner: vi.fn(), onBoard: vi.fn(), onMoveStart: vi.fn() };
   const view = new View();
   const player = new Player(avatar, camera, world, view as unknown as HTMLElement, events);
   /** where a point of the ground is on the view */
@@ -39,7 +43,7 @@ function setup() {
   };
   const send = (type: string, at: { clientX: number; clientY: number }, pointerType = 'touch', pointerId = 1) =>
     view.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { pointerId, pointerType, ...at }));
-  return { player, events, screen, send, view };
+  return { player, events, screen, send, view, camera };
 }
 
 describe('on a touch screen, a tap walks and a hold runs', () => {
@@ -122,6 +126,20 @@ describe('on a touch screen, a tap walks and a hold runs', () => {
     expect(t.player.target).toBeNull();
     t.send('pointerup', c);
     expect(t.events.onCushion).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the notice board when it is tapped, or held and let go', () => {
+    // the board's face is above the ground: aim at its middle
+    const mid = new THREE.Vector3(-3, 1.2, 0).project(t.camera);
+    const face = { clientX: (mid.x + 1) * 400, clientY: (1 - mid.y) * 300 };
+    t.send('pointerdown', face);
+    t.send('pointerup', face);
+    expect(t.events.onBoard).toHaveBeenCalledTimes(1);
+    t.send('pointerdown', face);
+    vi.advanceTimersByTime(HOLD_MS * 2);
+    expect(t.player.target).toBeNull();
+    t.send('pointerup', face);
+    expect(t.events.onBoard).toHaveBeenCalledTimes(2);
   });
 
   it('stops steering when a second finger comes down to pinch; the run goes on', () => {
