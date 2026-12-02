@@ -740,18 +740,71 @@ const REACH = new THREE.Sphere(new THREE.Vector3(0, 0.55, 0.4), 1.3);
 export interface AvatarView { frustum: THREE.Frustum; eye: THREE.Vector3 }
 
 
-// Motion-captured clips (CC0, Mesh2Motion) retargeted to this rig by scripts/mocap/build.ts.
-// They replace the hand-made idle, walk and sitting clips once loaded; the bows stay ours.
+// Motion-captured clips (CC0, Mesh2Motion) retargeted to this rig by scripts/mocap/build.ts,
+// and stood up straight as they load (standUpright, below). They replace the hand-made idle,
+// walk and sitting clips once loaded; the bows stay ours.
 const MOCAP_FOR: Partial<Record<string, string>> = { idle: 'idle', walk: 'walkFormal', kneel: 'meditate' };
 let mocap: Promise<Map<string, THREE.AnimationClip>> | null = null;
 function loadMocap() {
   return (mocap ??= fetch('/animations/mocap.json')
     .then((r) => (r.ok ? r.json() : { clips: [] }))
     .then((j: { clips: THREE.AnimationClipJSON[] }) => new Map(j.clips.map((c) => {
-      const clip = THREE.AnimationClip.parse(c);
+      const clip = standUpright(THREE.AnimationClip.parse(c));
       return [clip.name, clip] as [string, THREE.AnimationClip];
     })))
     .catch(() => new Map()));
+}
+
+/** the trunk, each bone the child of the one before */
+const TRUNK: BoneName[] = ['hips', 'spine', 'chest', 'neck', 'head'];
+/** how far a rotation tips a bone's length forward (+z) from upright, radians */
+const pitchOf = (q: THREE.Quaternion) => {
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+  return Math.atan2(up.z, up.y);
+};
+
+/**
+ * Stand a captured clip up straight. The captures stoop: standing, the pelvis tips about 10°
+ * forward, the neck juts out 34° and the head hangs 11° (walking, a little more), which on this
+ * rig's large head reads as a bent-over child. Each trunk bone loses its average forward tilt,
+ * measured in the avatar's own frame, and keeps its sway about that average; the thighs keep
+ * their own rotation in that frame, so the legs and feet move as captured.
+ */
+export function standUpright(clip: THREE.AnimationClip, fps = 30): THREE.AnimationClip {
+  const track = (b: BoneName) => clip.tracks.find((t) => t.name === `${b}.quaternion`);
+  const legs: BoneName[] = ['thighL', 'thighR'];
+  const used = [...TRUNK, ...legs].map(track);
+  if (used.some((t) => !t)) return clip;
+  // the tracks keep keys at their own times: sample them all on one clock
+  const frames = Math.max(2, Math.round(clip.duration * fps) + 1);
+  const times = Array.from({ length: frames }, (_, f) => (clip.duration * f) / (frames - 1));
+  const read = used.map((t) => new THREE.QuaternionLinearInterpolant(t!.times, t!.values, 4, new Float32Array(4)));
+  const local = times.map((t) => read.map((r) => new THREE.Quaternion().fromArray(r.evaluate(t)).normalize()));
+  // each trunk bone's rotation in the avatar's frame, frame by frame
+  const world = local.map((q) => {
+    const w: THREE.Quaternion[] = [];
+    TRUNK.forEach((_, i) => w.push(i ? w[i - 1].clone().multiply(q[i]) : q[i].clone()));
+    return w;
+  });
+  const lean = TRUNK.map((_, i) => world.reduce((s, w) => s + pitchOf(w[i]), 0) / frames);
+  const xAxis = new THREE.Vector3(1, 0, 0);
+  const upright = lean.map((a) => new THREE.Quaternion().setFromAxisAngle(xAxis, -a));
+  const values = used.map(() => [] as number[]);
+  world.forEach((w, f) => {
+    const straight = w.map((q, i) => upright[i].clone().multiply(q));
+    straight.forEach((q, i) => {
+      const own = i ? straight[i - 1].clone().invert().multiply(q) : q;
+      values[i].push(own.x, own.y, own.z, own.w);
+    });
+    // a thigh's rotation in the avatar's frame, kept: the new hips' inverse, then the old ones
+    const turn = straight[0].clone().invert().multiply(w[0]);
+    legs.forEach((_, j) => {
+      const q = turn.clone().multiply(local[f][TRUNK.length + j]);
+      values[TRUNK.length + j].push(q.x, q.y, q.z, q.w);
+    });
+  });
+  const rebuilt = new Map(used.map((t, i) => [t!.name, new THREE.QuaternionKeyframeTrack(t!.name, times, values[i]).optimize()]));
+  return new THREE.AnimationClip(clip.name, clip.duration, clip.tracks.map((t) => rebuilt.get(t.name) ?? t), clip.blendMode);
 }
 
 export class Avatar {
