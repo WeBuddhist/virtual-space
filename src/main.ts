@@ -1287,6 +1287,6 @@ if (sunShadow) (sunShadow as THREE.LightShadow).autoUpdate = false;
 const refreshShadows = () => { fixedShadows.forEach((s) => { s.needsUpdate = true; }); lodFinest = true; };
 Promise.allSettled(statuesPending()).then(refreshShadows);
 for (const sec of [3, 8, 15, 30]) setTimeout(refreshShadows, sec * 1000);
-if (import.meta.env.DEV) Object.assign(window, { __perf: { renderer, scene, camera, composer, merge, world, lod, THREE } });
+if (import.meta.env.DEV) Object.assign(window, { __perf: { renderer, scene, camera, composer, merge, world, lod, player, THREE } });
 console.info(`load: world ${(tSettle - (performance as any).__t0).toFixed(0)}ms, assets ${(tAssets - tSettle).toFixed(0)}ms, merge ${(tMerge - tAssets).toFixed(0)}ms (${merge.replaced} meshes into ${merge.merged}), gpu ${(performance.now() - tMerge).toFixed(0)}ms`);
 frame();

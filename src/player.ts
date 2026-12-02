@@ -12,8 +12,19 @@ const CROUCH_SPEED = 0.6;
 /** how much lower the orbit camera aims while crouching, metres */
 const CROUCH_DROP = 0.28;
 
-/** how the visitor moves, as in most games: hold Shift to run, hold C to crouch (crouching wins) */
+/**
+ * how the visitor moves, as in most games: hold Shift to run, hold C to crouch (crouching
+ * wins). On a touch screen, a finger held on the ground runs there (HOLD_MS).
+ */
 export type Gait = 'walk' | 'run' | 'crouch';
+
+/**
+ * How long a finger rests on the ground, in milliseconds, before the avatar runs to it
+ * instead of waiting for the finger to lift and walking: a tap walks, a hold runs. While
+ * the finger stays down, sliding it steers the run; lifted, the avatar runs on to where it
+ * left the ground. A finger that moves before then is a swipe, and looks around as before.
+ */
+export const HOLD_MS = 300;
 
 // Space jumps: half a metre up, half a second in the air. Gravity is game-strong rather
 // than real, so the hop feels snappy instead of floaty.
@@ -88,6 +99,12 @@ export class Player {
   target: THREE.Vector3 | null = null;
   /** from the keys held this frame; it applies to clicked walks too */
   gait: Gait = 'walk';
+  /** the walk under way is a run: a finger held on the ground asked for it */
+  private running = false;
+  /** a finger resting on the ground: once held HOLD_MS it runs there, and steers while it stays */
+  private hold: { id: number; timer: ReturnType<typeof setTimeout> | null; steering: boolean } | null = null;
+  /** the last pointer down was a finger or pen, not a mouse */
+  private touched = false;
   /** 0…1, eases the camera down while crouched */
   private duck = 0;
   private hop = new Hop();
@@ -126,17 +143,25 @@ export class Player {
     return this.enabled && this.hop.start();
   }
 
-  walkTo(p: THREE.Vector3, onArrive?: () => void) {
+  /** walk to `p` (run, with `run`), then `onArrive` */
+  walkTo(p: THREE.Vector3, onArrive?: () => void, run = false) {
+    this.aim(p, onArrive, run);
+    this.events.onMoveStart();
+  }
+
+  /** where the walk under way goes now (a held finger moving it along does not start a new one) */
+  private aim(p: THREE.Vector3, onArrive?: () => void, run = false) {
     this.target = p.clone();
     this.arrive = onArrive ?? null;
+    this.running = run;
     this.marker.position.set(p.x, this.world.groundHeight(p.x, p.z) + 0.03, p.z);
     this.marker.visible = !onArrive;
-    this.events.onMoveStart();
   }
 
   stop() {
     this.target = null;
     this.arrive = null;
+    this.running = false;
     this.marker.visible = false;
   }
 
@@ -176,7 +201,16 @@ export class Player {
       el.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragDist = 0;
-      if (this.pointers.size === 2) this.pinchStart = this.pinchDistance();
+      this.touched = e.pointerType !== 'mouse';
+      if (this.pointers.size === 2) {
+        this.pinchStart = this.pinchDistance();
+        // a second finger pinches: the first one no longer steers (a run under way goes on)
+        this.endHold();
+      } else if (this.pointers.size === 1 && this.touched && this.enabled) {
+        const id = e.pointerId;
+        this.endHold();
+        this.hold = { id, steering: false, timer: setTimeout(() => this.held(id), HOLD_MS) };
+      }
     });
     el.addEventListener('pointermove', (e) => {
       const prev = this.pointers.get(e.pointerId);
@@ -191,6 +225,15 @@ export class Player {
         return;
       }
       this.dragDist += Math.abs(dx) + Math.abs(dy);
+      const hold = this.hold;
+      if (hold?.id === e.pointerId && hold.steering) {
+        // the held finger steers the run; it does not turn the view
+        const hit = this.hitAt(e.clientX, e.clientY, true);
+        if (hit && this.enabled) this.aim(hit.point, undefined, true);
+        return;
+      }
+      // moving before the hold counts is a swipe: it looks around, as before
+      if (hold && this.dragDist > 4) this.endHold();
       if (this.dragDist > 4) {
         if (this.eyes) {
           // drag the world: dragging left turns the gaze right, dragging down looks up
@@ -206,10 +249,21 @@ export class Player {
     const up = (e: PointerEvent) => {
       if (!this.pointers.has(e.pointerId)) return;
       this.pointers.delete(e.pointerId);
+      const hold = this.hold;
+      if (hold?.id === e.pointerId) {
+        this.endHold();
+        // a held finger lifted: the run goes on to where it left the ground
+        if (hold.steering) return;
+      }
       if (this.pointers.size === 0 && this.dragDist <= 4 && this.enabled) this.pick(e);
     };
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', (e) => this.pointers.delete(e.pointerId));
+    el.addEventListener('pointercancel', (e) => {
+      this.pointers.delete(e.pointerId);
+      if (this.hold?.id === e.pointerId) this.endHold();
+    });
+    // a finger held on the view is a run, not a request for the browser's menu
+    el.addEventListener('contextmenu', (e) => { if (this.touched) e.preventDefault(); });
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(e.deltaY * 0.003); }, { passive: false });
     window.addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement)?.closest?.('input,textarea,dialog[open]')) return;
@@ -217,6 +271,27 @@ export class Player {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
+  }
+
+  /** the finger has rested HOLD_MS: on the ground, it runs there */
+  private held(id: number) {
+    const hold = this.hold;
+    if (!hold || hold.id !== id) return;
+    hold.timer = null;
+    const at = this.pointers.get(id);
+    const hit = at && this.pointers.size === 1 && this.dragDist <= 4 && this.enabled ? this.hitAt(at.x, at.y) : undefined;
+    // only the ground: a cushion or the burner held acts when the finger lifts, as a tap does
+    if (!hit || hit.object.userData.burner || hit.object.userData.cushion !== undefined) {
+      this.hold = null;
+      return;
+    }
+    hold.steering = true;
+    this.walkTo(hit.point, undefined, true);
+  }
+
+  private endHold() {
+    if (this.hold?.timer) clearTimeout(this.hold.timer);
+    this.hold = null;
   }
 
   private pinchDistance() {
@@ -249,16 +324,22 @@ export class Player {
     if (on) this.lockMouse();
   }
 
+  /** what is under a point of the view: the burner, a cushion or the ground (with `ground`, only the ground) */
+  private hitAt(x: number, y: number, ground = false): THREE.Intersection | undefined {
+    const rect = this.el.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    // floors merged for drawing still answer clicks from their originals
+    this.ray.layers.enable(MERGED_LAYER);
+    const targets = ground ? this.world.floor : [this.world.burner, ...this.world.cushions.map((c) => c.mesh), ...this.world.floor];
+    return this.ray.intersectObjects(targets, true)[0];
+  }
+
   private pick(e: PointerEvent) {
     const rect = this.el.getBoundingClientRect();
     // with the mouse captured, what is under the centre dot
     const [cx, cy] = this.mouseLook ? [rect.left + rect.width / 2, rect.top + rect.height / 2] : [e.clientX, e.clientY];
-    const ndc = new THREE.Vector2(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
-    this.ray.setFromCamera(ndc, this.camera);
-    // floors merged for drawing still answer clicks from their originals
-    this.ray.layers.enable(MERGED_LAYER);
-    const targets = [this.world.burner, ...this.world.cushions.map((c) => c.mesh), ...this.world.floor];
-    const hit = this.ray.intersectObjects(targets, true)[0];
+    const hit = this.hitAt(cx, cy);
     if (!hit) return;
     if (hit.object.userData.burner) return this.events.onBurner();
     const ci = hit.object.userData.cushion;
@@ -304,7 +385,7 @@ export class Player {
     const pos = this.position;
     const move = new THREE.Vector3();
     const k = this.keys;
-    this.gait = !this.enabled ? 'walk' : k.has('c') ? 'crouch' : k.has('shift') ? 'run' : 'walk';
+    this.gait = !this.enabled ? 'walk' : k.has('c') ? 'crouch' : k.has('shift') || (this.running && this.target) ? 'run' : 'walk';
     if (this.enabled) {
       const fwd = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
       const side = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);

@@ -26,7 +26,7 @@ const STRINGS = {
   enter: { en: 'Enter', bo: 'ནང་དུ་ཕེབས།' },
 
   hintDesktop: { en: 'Click the ground to walk. Drag to look around, scroll to zoom.', bo: 'ས་ངོས་ལ་མནན་ནས་འགྲོ། འཐེན་ནས་ཁོར་ཡུག་ལྟ། འཁོར་ལོས་ཆེ་ཆུང་།' },
-  hintTouch: { en: 'Tap the ground to walk. Swipe to look around, pinch to zoom.', bo: 'མནན་ནས་འགྲོ། ཤུད་ནས་ལྟ། སོར་མོ་གཉིས་ཀྱིས་ཆེ་ཆུང་།' },
+  hintTouch: { en: 'Tap the ground to walk, hold to run. Swipe to look around, pinch to zoom.', bo: 'མནན་ནས་འགྲོ། ཡུན་རིང་མནན་ན་རྒྱུག ཤུད་ནས་ལྟ། སོར་མོ་གཉིས་ཀྱིས་ཆེ་ཆུང་།' },
   hintBowing: { en: 'Keep looking around while you wait, or stop', bo: 'སྒུག་རིང་ཁོར་ཡུག་ལ་ལྟ་ཆོག  ཡང་ན་མཚམས་འཇོག' },
 
   palms: { en: 'Palms', bo: 'ཐལ་མོ།' },
