@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { canopy, limb, trunk, type Cluster } from '../../../kit/foliage';
 import { AREA_MARGIN, inArea } from '../../../kit/area';
-import { splatsEnabled, withSpark } from '../../../kit/splat';
+import { withSpark } from '../../../kit/splat';
 import type { Box2 } from '../../types';
 import { BURNER_AT, CLOISTER, OUTER, PRANG, STEPS } from './plan';
 import { boxAt, canvasTex, finialGeometry, merged, quad, seatedImages, tex } from './util';
@@ -349,11 +349,14 @@ export function buildGrounds(rng: () => number, area?: Box2) {
   add(merged(benchGeos, red, false));
   // the seated images: one light splat of a gilded Sukhothai-style image (the same Commons
   // photograph as the hall's aisle images), shared by every place on the benches
-  // (on a phone, plain gilded figures in their places: kit/splat.ts)
-  if (!splatsEnabled()) add(seatedImages(buddhaSpots));
+  // (plain gilded figures stand in their places until it has loaded, or if it cannot)
+  const benchStandIn = seatedImages(buddhaSpots);
+  benchStandIn.userData.noMerge = true;
+  add(benchStandIn);
   withSpark(({ SplatMesh }) => {
     const rowImage = new SplatMesh({ url: '/models/statues/theravada-small-lo.spz' });
     rowImage.initialized.then(() => {
+      benchStandIn.removeFromParent();
       buddhaSpots.forEach((m, i) => {
         const b = i === 0 ? rowImage : new SplatMesh({ packedSplats: rowImage.packedSplats });
         m.decompose(b.position, b.quaternion, b.scale);

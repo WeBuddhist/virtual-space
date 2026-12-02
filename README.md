@@ -48,8 +48,9 @@ Each temple has a notice board of the events on WeBuddhist, standing on the way 
 A touch screen whose short side is at most 900 px loads a lighter temple (`src/kit/area.ts`):
 
 - **A smaller area** round each temple's heart (`AREA` in each site). Walking stops at its edge, scenery beyond it is not built, and the haze closes in. Every seat, offering spot, the burner and the circumambulation path stay inside and in place, so phone and desktop visitors in one room still see each other in the same seats.
-- **The sculpted statues** instead of the Gaussian splats: the splat library (2.8 MB) and the splats (up to 5 MB each) are never downloaded (`src/kit/splat.ts`). At Wat Yai the small splat-only images become plain gilded figures.
 - **Bodh Gaya's hand-made architecture**, about half the triangles of the Kimi one.
+
+The statues are not made lighter: every device gets the same Gaussian-splat images (`src/kit/splat.ts`), with the sculpted stand-ins shown only while a splat loads.
 
 `?area=small` or `?area=full` forces either on any device; `?site=kimi` or `?site=hand` picks Bodh Gaya's architecture.
 

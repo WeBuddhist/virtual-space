@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadStatue } from '../../../kit/statue';
-import { splatsEnabled, withSpark } from '../../../kit/splat';
+import { withSpark } from '../../../kit/splat';
 import type { Box2 } from '../../types';
 import { AUREOLE_X, FLOOR, HALL, IMAGE, IMAGE_FACE, PEDESTAL, PEDESTAL_STEP, RAIL_X, TABLE } from './plan';
 import { boxAt, canvasTex, cutout, merged, panel, seatedImages, tex } from './util';
@@ -170,7 +170,6 @@ export function buildShrine(rng: () => number) {
     r.scale.setScalar(RELIEF_SCALE);
     slot.add((current = r));
   }).catch(() => sculptFallback().catch(() => {}));
-  // (the splats here are for desktops: a phone keeps the relief, kit/splat.ts)
   withSpark(({ SplatMesh }) => {
     const splat = new SplatMesh({ url: '/models/statues/theravada.spz' });
     splat.initialized.then(() => {
@@ -201,12 +200,15 @@ export function buildShrine(rng: () => number) {
     for (let i = 0; i < 3; i++) rows.push([35.3, FLOOR + 1.2, s * (4.1 + i * 1.05)]);
     for (let i = 0; i < 2; i++) rows.push([34.3, FLOOR + 0.6, s * (4.6 + i * 1.1)]);
   }
-  // (on a phone, plain gilded figures in their places)
+  // (plain gilded figures stand in their places until it has loaded, or if it cannot)
   const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
-  if (!splatsEnabled()) group.add(seatedImages(rows.map(([x, y, z]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(0.82, 0.82, 0.82)))));
+  const rowStandIn = seatedImages(rows.map(([x, y, z]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn, new THREE.Vector3(0.82, 0.82, 0.82))));
+  rowStandIn.userData.noMerge = true;
+  group.add(rowStandIn);
   withSpark(({ SplatMesh }) => {
     const small = new SplatMesh({ url: '/models/statues/theravada-small.spz' });
     small.initialized.then(() => {
+      group.remove(rowStandIn);
       rows.forEach(([x, y, z], i) => {
         const m = i === 0 ? small : new SplatMesh({ packedSplats: small.packedSplats });
         m.position.set(x, y, z);

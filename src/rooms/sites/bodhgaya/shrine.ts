@@ -318,7 +318,6 @@ export function buildShrine(rng: () => number) {
   let sculpt: THREE.Object3D | null = null;
   let splatReady = false;
   loadStatue('bodhgaya', 'tibetan-painted').then((s) => { if (!splatReady) statueSlot.add((sculpt = s)); }).catch(() => {});
-  // (desktops only: a phone keeps the sculpt and the drawn halo, kit/splat.ts)
   withSpark(({ SplatMesh }) => {
     const splat = new SplatMesh({ url: '/models/statues/bodhgaya.spz' });
     // the splat's base sits where the sculpt's does, nudged forward so the back of its

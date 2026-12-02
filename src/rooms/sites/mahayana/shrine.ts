@@ -77,7 +77,6 @@ function buildFigure(slot: THREE.Group, mode: string) {
     if (!splatIn) slot.add(wrap);
   }).catch((e) => console.warn('mahayana statue mesh', e));
   if (mode === 'mesh') return;
-  // (desktops only: a phone keeps the mesh, kit/splat.ts)
   withSpark(({ SplatMesh }) => {
     const splat = new SplatMesh({ url: '/models/statues/mahayana.spz' });
     // baked in metres by splat_clean.py: the base of the lap at y = 0, the crown at FIGURE_H, facing +z

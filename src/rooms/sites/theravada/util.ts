@@ -8,7 +8,7 @@ import { photo } from '../../../kit/textures';
 export const TEX = '/textures/theravada/';
 
 /**
- * A phone's stand-in for the small seated images that are splats on a desktop (kit/splat.ts):
+ * The stand-in for the small seated images, shown until their splat has loaded (kit/splat.ts):
  * a plain gilded Sukhothai-style figure, about 1 m tall, on a lotus base, facing +z, every
  * copy one instance of one mesh (about 330 triangles each: there are over seventy).
  */

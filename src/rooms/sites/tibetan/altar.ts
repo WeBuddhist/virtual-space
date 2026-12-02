@@ -306,7 +306,6 @@ export function buildAltar(m: Mats) {
   // once it has decoded; the mesh stands in behind the veil and if the splat fails
   let splatReady = false;
   let meshStandIn: THREE.Object3D | null = null;
-  // (desktops only: a phone keeps the mesh, kit/splat.ts)
   withSpark(({ SplatMesh }) => {
     const splat = new SplatMesh({ url: `/models/statues/${SHAKYAMUNI}.spz` });
     splat.initialized.then(() => {

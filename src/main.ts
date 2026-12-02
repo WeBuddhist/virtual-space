@@ -18,7 +18,7 @@ import { MERGED_LAYER, mergeStatic } from './kit/merge';
 import { Lod } from './kit/lod';
 import { lampsOnlyWhereTheyReach } from './kit/lights';
 import { wantsSmallArea } from './kit/area';
-import { setSplats, withSpark } from './kit/splat';
+import { withSpark } from './kit/splat';
 import { Avatar, BOW_SECONDS, DEFAULT_LOOK, PALMS_SECONDS, STEPPING, type Pose } from './avatar';
 import { QualityGovernor, pixelRatioSteps, shadowDue, startStep } from './quality';
 import { Hop, Player } from './player';
@@ -89,10 +89,9 @@ await Promise.race([
   new Promise((r) => setTimeout(r, 2500)),
 ]);
 
-// A phone builds a smaller area round the temple's heart, keeps the sculpted statues and,
-// at Bodh Gaya, the lighter hand-made architecture; a desktop gets all of it (kit/area.ts, kit/splat.ts).
+// A phone builds a smaller area round the temple's heart and, at Bodh Gaya, the lighter
+// hand-made architecture; a desktop gets all of it (kit/area.ts). The statues are the same on both.
 const small = wantsSmallArea();
-setSplats(!small);
 const world = buildWorld(renderer, temple, await sitePending, small);
 const RESIDENTS = temple.residents.map((r, i) => ({ ...r, ...RESIDENT_LOOKS[i % RESIDENT_LOOKS.length] }));
 const BURNER = world.site.burner.position;
@@ -104,7 +103,7 @@ const board = new NoticeBoard(world.site.board!, world.groundHeight);
 scene.add(board.group);
 world.boards.push(board.group);
 world.colliders.push(board.collider);
-// draws Gaussian-splat objects (such as the Bodh Gaya image) within the normal scene render; desktops only
+// draws Gaussian-splat objects (such as the Bodh Gaya image) within the normal scene render
 withSpark(({ SparkRenderer }) => scene.add(new SparkRenderer({ renderer })));
 // a monk unless this visitor chose otherwise last time (the dress panel)
 const me = new Avatar({ ...DEFAULT_LOOK, ...savedChoice() });

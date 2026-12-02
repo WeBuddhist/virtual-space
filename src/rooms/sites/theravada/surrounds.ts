@@ -98,8 +98,8 @@ export function buildSurrounds(rng: () => number, area?: Box2) {
   group.add(merged(back, plaster));
   colliders.push({ x0: A.x - depth, x1: A.x + 1.8, z0: -bw / 2 - 1.2, z1: bw / 2 + 1.2 });
   // the image: a splat from a Commons photograph (CC BY-SA 4.0), facing east down the ruins
-  // (desktops only; on a phone the ruins lie beyond the area anyway)
-  withSpark(({ SplatMesh }) => {
+  // (not on a phone, whose area ends before the ruins)
+  if (inArea(area, A.x, 0, AREA_MARGIN)) withSpark(({ SplatMesh }) => {
     const image = new SplatMesh({ url: '/models/statues/theravada-attharot.spz' });
     image.position.set(A.x + 0.05, 0.5, 0);
     image.rotation.y = Math.PI / 2;
