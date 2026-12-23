@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Box2 } from '../../../types';
 import type { Level } from './detail';
 import { Gather } from './gather';
 import type { Shade } from './shade';
 import { coloured } from './life';
-import { BASE, geometries, picture, stone } from './stone';
+import { BASE, geometries, glb, picture, stone } from './stone';
 import { away, lamplit } from './trees';
 
 // The votive stupas: some fifty different ones, close to eight hundred in all. Those beside the
@@ -25,7 +23,7 @@ function part(g: THREE.BufferGeometry, [start, count]: Level) {
 
 export async function stupas(root: THREE.Object3D, small: boolean, solids: Box2[], bounds: Box2, ways: Box2[], shade: Shade) {
   const [geos, plain, kinds, map, nor] = await Promise.all([
-    geometries(`stupas${small ? '-s' : ''}`), new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${BASE}stupafar.glb`),
+    geometries(`stupas${small ? '-s' : ''}`), glb('stupafar'),
     fetch(`${BASE}stupas.inst.json`).then((r) => r.json() as Promise<Kind[]>),
     picture('stupas-c', true, !small), picture('stupas-n', false, !small),
   ]);

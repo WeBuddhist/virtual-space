@@ -1281,10 +1281,16 @@ connect();
 // models the site requested, pre-upload every texture to the GPU and compile all
 // shaders, so walking around afterwards does not hitch on mid-play loads.
 const tSettle = performance.now();
+const { patience = 9000, progress } = world.site;
+const bar = $('loading-bar');
+bar.hidden = !progress;
+const barTimer = progress && setInterval(() => { bar.style.setProperty('--in', String(progress())); }, 200);
 await Promise.race([
   Promise.allSettled([...photosPending(), ...statuesPending(), world.site.settled]),
-  new Promise((r) => setTimeout(r, 9000)),
+  new Promise((r) => setTimeout(r, patience)),
 ]);
+clearInterval(barTimer);
+if (progress) bar.style.setProperty('--in', '1');
 const tAssets = performance.now();
 // on a phone, what loaded late (such as Bodh Gaya's architecture) is trimmed to the small area too
 const trimmed = world.trim();
