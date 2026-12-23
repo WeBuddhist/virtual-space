@@ -113,6 +113,8 @@ export interface SiteContext {
   scene: THREE.Scene;
   temple: TempleDef;
   rng: () => number;
+  /** for sites that prepare pictures on the graphics chip itself */
+  renderer?: THREE.WebGLRenderer;
   /** a phone: the site may skip scenery outside its `area` while building (the rest is trimmed after) */
   small: boolean;
 }

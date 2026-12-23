@@ -1,6 +1,9 @@
 import { SEATING, TEMPLE_IDS, type TempleId } from '../../shared/rooms';
 import type { Resident, TempleDef } from './types';
 
+/** the real-size Bodh Gaya made from the Blender model, chosen with ?site=blender */
+export const wantsBlender = () => new URLSearchParams(location.search).get('site') === 'blender';
+
 const seated = (seats: number[]): Resident[] => seats.map((seat) => ({ seat }));
 
 // The temple registry. Each entry is one kind of room; each points at its bespoke site
@@ -35,8 +38,11 @@ export const TEMPLES: Record<TempleId, TempleDef> = {
       { seat: 13, robe: 0x7a1f2b, shirt: 0xd9a12b, pose: 'bow' },
     ],
     // open, clear sky over green lawns: a pale-blue haze far out
-    sky: { dayTop: 0x8fb8e2, dayBottom: 0xe2ecf2, fog: 0xdce8ee, fogNear: 90, fogFar: 460 },
-    loadSite: () => import('./sites/bodhgaya').then((m) => m.bodhgayaSite),
+    sky: wantsBlender()
+      ? { dayTop: 0x5f90d4, dayBottom: 0xb9cde8, fog: 0xc3d2e4, fogNear: 110, fogFar: 700 }
+      : { dayTop: 0x8fb8e2, dayBottom: 0xe2ecf2, fog: 0xdce8ee, fogNear: 90, fogFar: 460 },
+    // ?site=blender: the real-size temple made from the Blender model, still being tried out
+    loadSite: () => (wantsBlender() ? import('./sites/bodhgaya/blender').then((m) => m.blenderSite) : import('./sites/bodhgaya').then((m) => m.bodhgayaSite)),
   },
   tibetan: {
     id: 'tibetan',

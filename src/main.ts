@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import './style.css';
 import { applyDom, getLang, onLangChange, pick, setLang, t, type Key } from './i18n';
 import { ROOM_CAPACITY, TEMPLE_IDS, parseRoom, roomId, INSTANCES_PER_TEMPLE } from '../shared/rooms';
-import { TEMPLES } from './rooms';
+import { TEMPLES, wantsBlender } from './rooms';
 import { activeService, isDay, templeClock } from './rooms/clock';
 import type { BowStyle } from './rooms/types';
 import { buildWorld, type Cushion } from './world';
@@ -53,8 +53,11 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const params = new URLSearchParams(location.search);
 (performance as any).__t0 = performance.now();
-let room = params.get('room') ?? roomId('bodhgaya');
-if (!parseRoom(room)) room = roomId('bodhgaya');
+// the real-size Bodh Gaya being tried out has other distances, so its visitors get a room of
+// their own: nobody in the usual temple would see them standing inside a wall
+const HOME = roomId('bodhgaya', wantsBlender() ? 20 : 1);
+let room = params.get('room') ?? HOME;
+if (!parseRoom(room)) room = HOME;
 const temple = TEMPLES[parseRoom(room)!.temple];
 const roomLabel = (id: string) => {
   const r = parseRoom(id)!;
