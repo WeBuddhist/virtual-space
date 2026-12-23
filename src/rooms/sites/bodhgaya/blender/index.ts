@@ -21,7 +21,7 @@ import { life } from './life';
 const W = -Math.PI / 2, N = Math.PI, S = 0, HALF = Math.PI;
 /** where a part stands besides its own place: turned about the upright line through (x, z), then moved */
 type Copy = { turn?: number; x?: number; z?: number; to?: [number, number] };
-interface Part extends StoneOptions { copies?: Copy[]; shadow?: boolean; walk?: boolean; late?: boolean }
+interface Part extends StoneOptions { copies?: Copy[]; shadow?: boolean; walk?: boolean; late?: boolean; /** walked past at arm's length: phones get the fine shapes and the sharp colours too, after the rest */ fine?: boolean }
 
 const CORNER = { x: 12.4, z: 9.3 };
 const corners: [number, number][] = [[12.4, 9.3], [12.4, -9.3], [-10.6, 9.3], [-10.6, -9.3]];
@@ -33,7 +33,7 @@ const PARTS: Record<string, Part> = {
   corner_e: { copies: corners.flatMap((to) => [{ ...CORNER, to }, { ...CORNER, to, turn: HALF }]) },
   front_e: {}, front_s: {}, front_n: {},
   rail_ei: {}, rail_eo: {},
-  court_e: { walk: true, shadow: false, roughness: 0.62, tint: 0.5 },
+  court_e: { walk: true, marble: true, shadow: false, roughness: 0.62, tint: 0.5 },
   garden: { shadow: false },
   'approach-0': {}, 'approach-1': {}, 'approach-2': {}, 'approach-3': {},
   torana: {},
@@ -41,9 +41,9 @@ const PARTS: Record<string, Part> = {
   guards: { metal: true },
   spire: { roughness: 0.34, metal: true },
   // out of sight from where visitors arrive: these come after the rest
-  terrace_s: { late: true }, terrace_n: { late: true }, terrace_w: { late: true },
+  terrace_s: { late: true, fine: true }, terrace_n: { late: true, fine: true }, terrace_w: { late: true, fine: true },
   rail_ni: { late: true }, rail_no: { late: true }, rail_si: { late: true }, rail_so: { late: true }, rail_wi: { late: true }, rail_wo: { late: true },
-  court_w: { walk: true, shadow: false, roughness: 0.62, tint: 0.5, late: true },
+  court_w: { walk: true, marble: true, shadow: false, roughness: 0.62, tint: 0.5, late: true },
   bodhi: { late: true }, bodhibase: { late: true }, walk: { metal: true, late: true },
 };
 
@@ -62,6 +62,8 @@ const MATS = [...TREE_MATS, ...BOARDS];
 const box = (x0: number, x1: number, z0: number, z1: number): Box2 => ({ x0, x1, z0, z1 });
 /** posts a camera must not back into */
 const TALL: Box2[] = [box(50.45, 51.05, 0.15, 0.75), box(51.8, 52.85, -0.15, 0.9), box(44.2, 45.8, -3.8, -1.85), box(44.2, 45.8, 1.95, 3.8), box(38, 38.9, -2.25, -1.2), box(38, 38.9, 1.35, 2.25)];
+/** the stone railing round the court: the camera may look over it, not from inside it */
+const RAILS = [box(26.1, 26.9, -18.8, -1.8), box(26.1, 26.9, 1.35, 18.8), box(-31.7, 26.9, -18.8, -17.9), box(-31.7, 26.9, 18.1, 18.9), box(-31.8, -30.7, -18.8, 18.8)].map((b) => ({ ...b, y1: 2.4 }));
 /** on the path of those who walk round the temple */
 const onLoop = (x: number, z: number) => LOOP.some((a, i) => { const b = LOOP[(i + 1) % 4], t = THREE.MathUtils.clamp(((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / a.distanceToSquared(b), 0, 1); return Math.hypot(a.x + (b.x - a.x) * t - x, a.z + (b.z - a.z) * t - z) < 0.85; });
 
@@ -109,9 +111,9 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
 
   const t0 = performance.now(), shade = new Shade();
   const add = async (file: string, p: Part) => {
-    const lite = small ? '-s' : '';
+    const lite = small && !p.fine ? '-s' : '';
     const [geos, map, nor, metal] = await Promise.all([
-      geometries(file + lite), picture(`${file}-c`, true, !small), picture(`${file}-n`, false, !small),
+      geometries(file + lite), picture(`${file}-c`, true, p.fine ? 'at once' : !small), picture(`${file}-n`, false, !small),
       p.metal ? picture(`${file}-m`, false, !small) : undefined,
     ]);
     const mat = stone(map, nor, { ...p, look: LOOKS[file] }, metal);
@@ -265,6 +267,7 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
     occluders: [screens],
     cameraSolids: [
       ...WALLS.slice(0, 11),
+      ...RAILS,
       ...TALL, box(20.6, 26.25, 3.4, 12.2), box(27.6, 41, -12, -4.4), box(27.6, 41, 4.4, 12), // posts, and the shrines beside the way in
       { x0: 2.25, x1: 8.3, z0: -2.25, z1: 2.25, y0: 5.2 }, { x0: 8.3, x1: 14.3, z0: -1.9, z1: 1.9, y0: 3.7 }, { x0: 14, x1: 18, z0: -2.4, z1: 2.4, y0: 4.8 },
     ],

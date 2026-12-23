@@ -81,9 +81,10 @@ export interface Site {
   occluders?: THREE.Object3D[];
   /**
    * Masonry the orbit camera may not pass into: walls (full height) and roofs (from y0
-   * up). Meeting one, the camera pulls in toward the avatar instead.
+   * up), or low ones it can look over (up to y1). Meeting one, the camera pulls in toward the
+   * avatar instead.
    */
-  cameraSolids?: (Box2 & { y0?: number })[];
+  cameraSolids?: (Box2 & { y0?: number; y1?: number })[];
   /** shrines where visitors offer flowers and incense */
   shrines?: OfferingSpot[];
   /** the named places the map labels (seats, shrines, the burner and the kora it marks itself) */

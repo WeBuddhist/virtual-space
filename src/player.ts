@@ -359,7 +359,7 @@ export class Player {
       for (const [p, q, lo, hi] of [
         [look.x, cam.x, b.x0 - CAM_CLEAR, b.x1 + CAM_CLEAR],
         [look.z, cam.z, b.z0 - CAM_CLEAR, b.z1 + CAM_CLEAR],
-        [look.y, cam.y, (b.y0 ?? -Infinity) - CAM_CLEAR, Infinity],
+        [look.y, cam.y, (b.y0 ?? -Infinity) - CAM_CLEAR, (b.y1 ?? Infinity) + CAM_CLEAR],
       ]) {
         const d = q - p;
         if (Math.abs(d) < 1e-9) {
