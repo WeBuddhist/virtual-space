@@ -1,3 +1,4 @@
+import { GRAIN, GRAIN_HEAD, MARBLE, MARBLE_HEAD, grainUniforms, marbleUniforms } from './marble';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -73,9 +74,9 @@ async function texture(file: string, srgb: boolean, alpha: boolean) {
 }
 
 /** a picture: the half-size one first; `sharpen` brings the full one later where it is wanted */
-export async function picture(name: string, srgb: boolean, full: boolean, alpha = false): Promise<Picture> {
-  const p: Picture = { tex: await texture(`${BASE}${name}-s.webp`, srgb, alpha), name, srgb, users: [] };
-  if (full) waiting.push(p);
+export async function picture(name: string, srgb: boolean, full: boolean | 'at once', alpha = false): Promise<Picture> {
+  const p: Picture = { tex: await texture(`${BASE}${name}${full === 'at once' ? '' : '-s'}.webp`, srgb, alpha), name, srgb, users: [] };
+  if (full === true) waiting.push(p);
   return p;
 }
 
@@ -96,7 +97,7 @@ export async function sharpen() {
   }
 }
 
-export interface StoneOptions { /** copies joined into one mesh: the `turn` of each is a quaternion at its vertices */ joined?: boolean; look?: Look; roughness?: number; metal?: boolean; flood?: number; side?: THREE.Side; tint?: number }
+export interface StoneOptions { /** copies joined into one mesh: the `turn` of each is a quaternion at its vertices */ joined?: boolean; look?: Look; roughness?: number; metal?: boolean; flood?: number; side?: THREE.Side; tint?: number; /** the marble floor: fine veins and joints from close by */ marble?: boolean; /** how pitted from close by: 1 old stone, 0 smooth */ rough?: number }
 
 /** A flat capture sees the sides of a projecting stone edge-on, as one stretched line of pixels.
  *  There the picture is read along the depth instead, so those faces carry stone at its true size. */
@@ -122,8 +123,10 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
   const strength = o.flood ?? 1, look = o.look, joined = !!o.joined;
   if (look) map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
   // what differs from part to part goes in as numbers, so that all parts share one program
-  const own: Record<string, THREE.IUniform> = { uLamp: { value: strength } };
+  const own: Record<string, THREE.IUniform> = { uLamp: { value: strength }, uRough: { value: o.rough ?? 1 } };
   if (look) Object.assign(own, { uFront: { value: new THREE.Vector3(...look.f) }, uUp: { value: new THREE.Vector3(...look.u) }, uRight: { value: new THREE.Vector3(...look.r) }, uFrame: { value: new THREE.Vector3(look.d, look.w, look.h) } });
+  Object.assign(own, o.marble ? marbleUniforms() : grainUniforms());
+  const close = o.marble ? MARBLE : GRAIN;
   m.onBeforeCompile = (s) => {
     lit(s);
     Object.assign(s.uniforms, own);
@@ -137,9 +140,9 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
         #endif
         vSite = (modelMatrix * sitePos).xyz;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSite;\nvarying vec3 vPart;\n#ifdef USE_INSTANCING\nvarying mat3 vTurn;\n#endif\n' + (joined ? 'varying vec4 vQuat;\n' : '') + 'uniform float uLamp;\n' + (look ? 'uniform vec3 uFront, uUp, uRight, uFrame;\n' : '') + LIT)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSite;\nvarying vec3 vPart;\n#ifdef USE_INSTANCING\nvarying mat3 vTurn;\n#endif\n' + (joined ? 'varying vec4 vQuat;\n' : '') + 'uniform float uLamp;\n' + (look ? 'uniform vec3 uFront, uUp, uRight, uFrame;\n' : '') + (o.marble ? MARBLE_HEAD : GRAIN_HEAD) + LIT)
       .replace('#include <map_fragment>', look ? `${SIDES}
-        diffuseColor *= mix(texture2D(map, vMapUv), texture2D(map, sideUv, 1.5), edgeOn * 0.85);` : '#include <map_fragment>')
+        diffuseColor *= mix(texture2D(map, vMapUv), texture2D(map, sideUv, 1.5), edgeOn * 0.85);${close}` : `#include <map_fragment>${close}`)
       // a copy's turn applies to its normals too (three leaves object-space maps alone here)
       .replace('#include <normal_fragment_maps>', `
         normal = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 0.9999;
@@ -155,6 +158,6 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * lampLight(vSite, normal) * uLamp;`);
   };
-  m.customProgramCacheKey = () => `stone${joined}${!!look}`;
+  m.customProgramCacheKey = () => `stone${joined}${!!look}${!!o.marble}`;
   return m;
 }
