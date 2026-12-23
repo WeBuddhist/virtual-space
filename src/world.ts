@@ -57,7 +57,7 @@ export function buildWorld(renderer: THREE.WebGLRenderer, temple: TempleDef, bui
   scene.add(sun, sun.target);
 
   const before = new Set(scene.children);
-  const site = buildSite({ scene, temple, rng, small });
+  const site = buildSite({ scene, temple, rng, small, renderer });
   // what the site put in the scene: the static merge works within these only
   const siteRoots = scene.children.filter((o) => !before.has(o));
   // what visitors click stays its own mesh, free to be highlighted or changed

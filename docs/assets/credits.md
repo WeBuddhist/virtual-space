@@ -17,6 +17,15 @@ To rebuild the clips, download the `.glb` files listed in `scripts/mocap/build.t
 `static/assets/human` in the Mesh2Motion repository into a folder, then run
 `npm run mocap -- <folder>`.
 
+## The real-size Mahabodhi Temple (`?site=blender`)
+
+- **The model** was built in Blender by script for WeBuddhist, from published measurements and
+  study of photographs; no photograph is used in it. `public/models/mahabodhi` holds its web
+  version: the carved faces with their colour and relief, in a full and a phone size, and the
+  evening lamps added up by `scripts/mahabodhi/night.mjs`.
+- **Stone, plaster, marble and bark patterns** in the Blender materials are from
+  [Poly Haven](https://polyhaven.com), **CC0**.
+
 ## Statues
 
 - **The Bodh Gaya image** (`public/models/statues/bodhgaya.spz`) is a Gaussian splat of the

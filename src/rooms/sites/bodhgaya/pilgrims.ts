@@ -24,28 +24,41 @@ export const LOOP = [
 /** where on the loop pilgrims may stop to pay respect, facing the Vajrasana */
 const VAJRASANA_STOP = { at: new THREE.Vector3(-19, 0, 0), face: Math.PI / 2 };
 
-const segLengths = LOOP.map((p, i) => p.distanceTo(LOOP[(i + 1) % LOOP.length]));
-const TOTAL = segLengths.reduce((a, b) => a + b, 0);
+/** a kora loop measured out: `along` gives the position and heading at a distance along it */
+function measure(loop: THREE.Vector3[]) {
+  const segLengths = loop.map((p, i) => p.distanceTo(loop[(i + 1) % loop.length]));
+  const TOTAL = segLengths.reduce((a, b) => a + b, 0);
+  return { segLengths, TOTAL, along: (d: number, out: THREE.Vector3) => along(loop, segLengths, TOTAL, d, out) };
+}
 
-/** position and heading at a distance along the loop */
-function along(d: number, out: THREE.Vector3) {
+function along(loop: THREE.Vector3[], segLengths: number[], TOTAL: number, d: number, out: THREE.Vector3) {
   let s = ((d % TOTAL) + TOTAL) % TOTAL;
-  for (let i = 0; i < LOOP.length; i++) {
+  for (let i = 0; i < loop.length; i++) {
     if (s <= segLengths[i]) {
-      const a = LOOP[i], b = LOOP[(i + 1) % LOOP.length];
+      const a = loop[i], b = loop[(i + 1) % loop.length];
       out.copy(a).lerp(b, s / segLengths[i]);
       return Math.atan2(b.x - a.x, b.z - a.z);
     }
     s -= segLengths[i];
   }
-  out.copy(LOOP[0]);
+  out.copy(loop[0]);
   return 0;
 }
 
 interface Walker { avatar: Avatar; d: number; speed: number; lane: number; pause: number; pausedHere: boolean; respectful: boolean }
 
+export interface PilgrimOptions {
+  /** the four corners of the path, clockwise from the north-east */
+  loop?: THREE.Vector3[];
+  /** where some stop to pay respect, on the loop's third side */
+  stop?: { at: THREE.Vector3; face: number };
+  /** the monks meditating on the hand-made site's lawn */
+  sitters?: boolean;
+}
+
 /** `area`: a phone's; monks meditating outside it are left out (the walkers keep to the kora, inside) */
-export function buildPilgrims(scene: THREE.Scene, rng: () => number, area?: Box2) {
+export function buildPilgrims(scene: THREE.Scene, rng: () => number, area?: Box2, { loop = LOOP, stop = VAJRASANA_STOP, sitters: seated = true }: PilgrimOptions = {}) {
+  const { segLengths, TOTAL, along } = measure(loop);
   const walkers: Walker[] = [];
   const looks = [MAROON, MAROON, SAFFRON, WHITE, GREY, OCHRE, WHITE, MAROON, SAFFRON, WHITE];
   looks.forEach((look, i) => {
@@ -61,7 +74,7 @@ export function buildPilgrims(scene: THREE.Scene, rng: () => number, area?: Box2
 
   // monks meditating in a row on the south lawn, facing the path
   const sitters: Avatar[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; seated && i < 6; i++) {
     if (!inArea(area, 34 + i * 1.6, 8.4, AREA_MARGIN)) continue;
     const a = new Avatar({ ...DEFAULT_LOOK, ...(i % 2 ? SAFFRON : OCHRE), skin: SKINS[(i + 2) % SKINS.length] });
     a.root.position.set(34 + i * 1.6, 0, 8.4);
@@ -82,12 +95,12 @@ export function buildPilgrims(scene: THREE.Scene, rng: () => number, area?: Box2
           const before = w.d % TOTAL;
           w.d += w.speed * dt;
           // pay respect at the Vajrasana once per lap
-          const stopD = segLengths[0] + segLengths[1] + LOOP[2].distanceTo(VAJRASANA_STOP.at);
+          const stopD = segLengths[0] + segLengths[1] + loop[2].distanceTo(stop.at);
           const after = w.d % TOTAL;
           if (w.respectful && before < stopD && after >= stopD) {
             w.pause = 4.5;
             w.avatar.setPose('palms');
-            w.avatar.root.rotation.y = VAJRASANA_STOP.face;
+            w.avatar.root.rotation.y = stop.face;
           }
         }
         const yaw = along(w.d, p);
