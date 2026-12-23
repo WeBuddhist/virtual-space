@@ -1308,7 +1308,12 @@ if (!(import.meta.env.DEV && params.get('lod') === '0')) {
     .then((s) => console.info(`load: levels of detail for ${s.meshes} meshes in ${(performance.now() - tMerge).toFixed(0)}ms: ${(s.before / 1e3).toFixed(0)}k triangles, ${(s.finest / 1e3).toFixed(0)}k welded, ${(s.coarsest / 1e3).toFixed(0)}k at the furthest`));
 }
 for (const t of loadedPhotos()) renderer.initTexture(t);
-await renderer.compileAsync(scene, camera);
+// the scene is drawn into the composer's target, never straight to the screen: compiled for the
+// screen, every program would be compiled a second time by the first frame
+renderer.setRenderTarget(composer.renderTarget1);
+const compiled = renderer.compileAsync(scene, camera);
+renderer.setRenderTarget(null);
+await compiled;
 // warm-up frame behind the veil: compiles the programs compileAsync does not cover
 // (shadow-map depth variants, bloom and output passes, splat renderer) and renders
 // the shadow map, so the visitor never feels those compiles as a freeze mid-play

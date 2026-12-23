@@ -98,16 +98,15 @@ export async function sharpen() {
 
 export interface StoneOptions { /** copies joined into one mesh: the `turn` of each is a quaternion at its vertices */ joined?: boolean; look?: Look; roughness?: number; metal?: boolean; flood?: number; side?: THREE.Side; tint?: number }
 
-const v3 = (a: number[]) => `vec3(${a.map((c) => c.toFixed(4)).join(', ')})`;
 /** A flat capture sees the sides of a projecting stone edge-on, as one stretched line of pixels.
  *  There the picture is read along the depth instead, so those faces carry stone at its true size. */
-const sides = (l: Look) => `
+const SIDES = `
   vec3 gn = cross(dFdx(vPart), dFdy(vPart));
   gn /= max(length(gn), 1e-9); // a face too small to have a direction must not become a hole in the picture
-  float edgeOn = 1.0 - smoothstep(0.16, 0.42, abs(dot(gn, ${v3(l.f)})));
-  float deep = dot(vPart, ${v3(l.f)}) - ${l.d.toFixed(3)};
-  float across = step(abs(dot(gn, ${v3(l.u)})), abs(dot(gn, ${v3(l.r)})));
-  vec2 sideUv = vMapUv + vec2(across * deep / ${l.w.toFixed(3)}, (1.0 - across) * deep / ${l.h.toFixed(3)});`;
+  float edgeOn = 1.0 - smoothstep(0.16, 0.42, abs(dot(gn, uFront)));
+  float deep = dot(vPart, uFront) - uFrame.x;
+  float across = step(abs(dot(gn, uUp)), abs(dot(gn, uRight)));
+  vec2 sideUv = vMapUv + vec2(across * deep / uFrame.y, (1.0 - across) * deep / uFrame.z);`;
 
 /** the material of a baked part; `copies` when it is drawn as an InstancedMesh */
 export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, metal?: Picture) {
@@ -122,8 +121,12 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
   metal?.users.push({ mat: m, slot: 'metalnessMap' });
   const strength = o.flood ?? 1, look = o.look, joined = !!o.joined;
   if (look) map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
+  // what differs from part to part goes in as numbers, so that all parts share one program
+  const own: Record<string, THREE.IUniform> = { uLamp: { value: strength } };
+  if (look) Object.assign(own, { uFront: { value: new THREE.Vector3(...look.f) }, uUp: { value: new THREE.Vector3(...look.u) }, uRight: { value: new THREE.Vector3(...look.r) }, uFrame: { value: new THREE.Vector3(look.d, look.w, look.h) } });
   m.onBeforeCompile = (s) => {
     lit(s);
+    Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSite;\nvarying vec3 vPart;\n#ifdef USE_INSTANCING\nvarying mat3 vTurn;\n#endif' + (joined ? '\nattribute vec4 turn;\nvarying vec4 vQuat;' : ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -134,8 +137,8 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
         #endif
         vSite = (modelMatrix * sitePos).xyz;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSite;\nvarying vec3 vPart;\n#ifdef USE_INSTANCING\nvarying mat3 vTurn;\n#endif\n' + (joined ? 'varying vec4 vQuat;\n' : '') + LIT)
-      .replace('#include <map_fragment>', look ? `${sides(look)}
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSite;\nvarying vec3 vPart;\n#ifdef USE_INSTANCING\nvarying mat3 vTurn;\n#endif\n' + (joined ? 'varying vec4 vQuat;\n' : '') + 'uniform float uLamp;\n' + (look ? 'uniform vec3 uFront, uUp, uRight, uFrame;\n' : '') + LIT)
+      .replace('#include <map_fragment>', look ? `${SIDES}
         diffuseColor *= mix(texture2D(map, vMapUv), texture2D(map, sideUv, 1.5), edgeOn * 0.85);` : '#include <map_fragment>')
       // a copy's turn applies to its normals too (three leaves object-space maps alone here)
       .replace('#include <normal_fragment_maps>', `
@@ -150,8 +153,8 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
         ${joined ? 'normal += 2.0 * cross(vQuat.xyz, cross(vQuat.xyz, normal) + vQuat.w * normal);' : ''}
         normal = normalize(normalMatrix * normal);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${strength ? `totalEmissiveRadiance += diffuseColor.rgb * lampLight(vSite, normal) * ${strength.toFixed(2)};` : ''}`);
+        totalEmissiveRadiance += diffuseColor.rgb * lampLight(vSite, normal) * uLamp;`);
   };
-  m.customProgramCacheKey = () => `stone${joined}${strength.toFixed(2)}${look ? JSON.stringify(look) : ''}`;
+  m.customProgramCacheKey = () => `stone${joined}${!!look}`;
   return m;
 }
