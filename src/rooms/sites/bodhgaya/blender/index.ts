@@ -33,17 +33,17 @@ const PARTS: Record<string, Part> = {
   corner_e: { copies: corners.flatMap((to) => [{ ...CORNER, to }, { ...CORNER, to, turn: HALF }]) },
   front_e: {}, front_s: {}, front_n: {},
   rail_ei: {}, rail_eo: {},
-  court_e: { walk: true, marble: true, shadow: false, roughness: 0.62, tint: 0.5 },
+  court_e: { walk: true, marble: true, shadow: false, roughness: 0.62, tint: 0.43 },
   garden: { shadow: false },
-  'approach-0': {}, 'approach-1': {}, 'approach-2': {}, 'approach-3': {},
+  'approach-0': { rough: 0.6 }, 'approach-1': { rough: 0.6 }, 'approach-2': { rough: 0.6 }, 'approach-3': { rough: 0.6 },
   torana: {},
-  sanctum: { flood: 0, metal: true }, buddha: { flood: 0, roughness: 0.42, metal: true },
-  guards: { metal: true },
+  sanctum: { flood: 0, metal: true, rough: 0.2 }, buddha: { flood: 0, rough: 0, roughness: 0.42, metal: true },
+  guards: { metal: true, rough: 0.4 },
   spire: { roughness: 0.34, metal: true },
   // out of sight from where visitors arrive: these come after the rest
   terrace_s: { late: true, fine: true }, terrace_n: { late: true, fine: true }, terrace_w: { late: true, fine: true },
   rail_ni: { late: true }, rail_no: { late: true }, rail_si: { late: true }, rail_so: { late: true }, rail_wi: { late: true }, rail_wo: { late: true },
-  court_w: { walk: true, marble: true, shadow: false, roughness: 0.62, tint: 0.5, late: true },
+  court_w: { walk: true, marble: true, shadow: false, roughness: 0.62, tint: 0.43, late: true },
   bodhi: { late: true }, bodhibase: { late: true }, walk: { metal: true, late: true },
 };
 

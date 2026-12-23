@@ -97,7 +97,7 @@ export async function sharpen() {
   }
 }
 
-export interface StoneOptions { /** copies joined into one mesh: the `turn` of each is a quaternion at its vertices */ joined?: boolean; look?: Look; roughness?: number; metal?: boolean; flood?: number; side?: THREE.Side; tint?: number; /** the marble floor: fine veins and joints from close by */ marble?: boolean }
+export interface StoneOptions { /** copies joined into one mesh: the `turn` of each is a quaternion at its vertices */ joined?: boolean; look?: Look; roughness?: number; metal?: boolean; flood?: number; side?: THREE.Side; tint?: number; /** the marble floor: fine veins and joints from close by */ marble?: boolean; /** how pitted from close by: 1 old stone, 0 smooth */ rough?: number }
 
 /** A flat capture sees the sides of a projecting stone edge-on, as one stretched line of pixels.
  *  There the picture is read along the depth instead, so those faces carry stone at its true size. */
@@ -123,7 +123,7 @@ export function stone(colour: Picture, relief: Picture, o: StoneOptions = {}, me
   const strength = o.flood ?? 1, look = o.look, joined = !!o.joined;
   if (look) map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
   // what differs from part to part goes in as numbers, so that all parts share one program
-  const own: Record<string, THREE.IUniform> = { uLamp: { value: strength } };
+  const own: Record<string, THREE.IUniform> = { uLamp: { value: strength }, uRough: { value: o.rough ?? 1 } };
   if (look) Object.assign(own, { uFront: { value: new THREE.Vector3(...look.f) }, uUp: { value: new THREE.Vector3(...look.u) }, uRight: { value: new THREE.Vector3(...look.r) }, uFrame: { value: new THREE.Vector3(look.d, look.w, look.h) } });
   Object.assign(own, o.marble ? marbleUniforms() : grainUniforms());
   const close = o.marble ? MARBLE : GRAIN;

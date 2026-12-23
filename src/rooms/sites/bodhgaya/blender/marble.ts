@@ -52,7 +52,7 @@ let rough: Record<string, THREE.IUniform> | undefined;
 /** pitted stone for all the walls and carvings: finer than their own pictures, seen within a few metres */
 export const grainUniforms = () => (rough ??= { uGrain: { value: noise([[17, 17], [37, 37], [61, 61], [97, 97]], 0.9, (s) => (s < 0 ? -1.4 * (-s) ** 1.4 : s * 0.8)) } });
 
-export const GRAIN_HEAD = 'uniform sampler2D uGrain;\n';
+export const GRAIN_HEAD = 'uniform sampler2D uGrain;\nuniform float uRough;\n';
 
 export const GRAIN = `
   float grainNear = 1.0 - smoothstep(3.5, 9.0, length(vViewPosition));
@@ -62,7 +62,7 @@ export const GRAIN = `
     vec2 gp = vSite.xz, ga = gx.xz, gb = gy.xz;
     if (side.x > side.y && side.x > side.z) { gp = vSite.zy; ga = gx.zy; gb = gy.zy; }
     else if (side.z > side.y) { gp = vSite.xy; ga = gx.xy; gb = gy.xy; }
-    diffuseColor.rgb *= 1.0 + (texture2DGradEXT(uGrain, gp * 1.3, ga * 1.3, gb * 1.3).r - 0.5) * 0.75 * grainNear;
+    diffuseColor.rgb *= 1.0 + (texture2DGradEXT(uGrain, gp * 1.3, ga * 1.3, gb * 1.3).r - 0.5) * 0.75 * uRough * grainNear;
   }`;
 
 let shared: Record<string, THREE.IUniform> | undefined;
