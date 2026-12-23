@@ -59,10 +59,12 @@ const TREE_MATS: [number, number][] = [[-22.4, -7.2], [-18.9, -7.2], [-15.6, -7.
 const BOARDS = Array.from({ length: 9 }, (_, i): [number, number] => [-9 + i * 2, 17]);
 const MATS = [...TREE_MATS, ...BOARDS];
 
+const box = (x0: number, x1: number, z0: number, z1: number): Box2 => ({ x0, x1, z0, z1 });
+/** posts a camera must not back into */
+const TALL: Box2[] = [box(50.45, 51.05, 0.15, 0.75), box(51.8, 52.85, -0.15, 0.9), box(44.2, 45.8, -3.8, -1.85), box(44.2, 45.8, 1.95, 3.8), box(38, 38.9, -2.25, -1.2), box(38, 38.9, 1.35, 2.25)];
 /** on the path of those who walk round the temple */
 const onLoop = (x: number, z: number) => LOOP.some((a, i) => { const b = LOOP[(i + 1) % 4], t = THREE.MathUtils.clamp(((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / a.distanceToSquared(b), 0, 1); return Math.hypot(a.x + (b.x - a.x) * t - x, a.z + (b.z - a.z) * t - z) < 0.85; });
 
-const box = (x0: number, x1: number, z0: number, z1: number): Box2 => ({ x0, x1, z0, z1 });
 /** walls visitors cannot walk through; the passage in the middle leads to the sanctum */
 const WALLS: Box2[] = [
   box(-13.7, 2.25, -12.6, 12.75), // the plinth behind the image
@@ -257,12 +259,13 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
     floor, cushions,
     colliders,
     burner: { object: burner, position: BURNER.clone(), stand: BURNER.clone().add(new THREE.Vector3(0, 0, -1.4)) },
-    spawn: new THREE.Vector3(46, 0, -0.5), spawnYaw: W, spawnPitch: 0.06,
+    spawn: new THREE.Vector3(44.2, 0, -0.5), spawnYaw: W, spawnPitch: 0.06,
     bounds: BOUNDS,
     groundHeight: groundAt,
     occluders: [screens],
     cameraSolids: [
       ...WALLS.slice(0, 11),
+      ...TALL, box(20.6, 26.25, 3.4, 12.2), box(27.6, 41, -12, -4.4), box(27.6, 41, 4.4, 12), // posts, and the shrines beside the way in
       { x0: 2.25, x1: 8.3, z0: -2.25, z1: 2.25, y0: 5.2 }, { x0: 8.3, x1: 14.3, z0: -1.9, z1: 1.9, y0: 3.7 }, { x0: 14, x1: 18, z0: -2.4, z1: 2.4, y0: 4.8 },
     ],
     kora: {
