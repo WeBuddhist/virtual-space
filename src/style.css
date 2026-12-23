@@ -411,6 +411,8 @@ html[lang='bo'] .screen h1 { font: 400 28px/1.5 var(--tib); }
 html[lang='bo'] .screen p { font-family: var(--tib); }
 .screen .eyebrow { font: 600 var(--fs-xs)/1.5 var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); }
 .screen.fade { opacity: 0; pointer-events: none; }
+.screen .bar:not([hidden]) { width: min(40vw, 150px); height: 2px; margin-top: 14px; border-radius: 2px; overflow: hidden; background: var(--bg2); }
+.screen .bar::after { content: ''; display: block; height: 100%; background: var(--chant); transform: scaleX(var(--in, 0)); transform-origin: left; transition: transform 0.4s ease-out; }
 .halo { display: grid; place-items: center; width: min(40vw, 150px); aspect-ratio: 1; border-radius: 50%; background: var(--bg2);
   box-shadow: 0 0 0 0.5px var(--line2), 0 30px 80px -24px color-mix(in srgb, var(--chant) 45%, transparent); }
 .ghost { margin-top: 26px; padding: 12px 22px; border-radius: 999px; background: var(--fill2); font-size: var(--fs-m); font-weight: 500; transition: transform 0.25s var(--ease); }

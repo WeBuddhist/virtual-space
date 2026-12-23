@@ -1,18 +1,15 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Box2 } from '../../../types';
 import { Gather } from './gather';
 import type { Shade } from './shade';
 import { LIT, lit } from './night';
-import { BASE, picture } from './stone';
+import { BASE, glb, picture } from './stone';
 
 // The gardens' trees and shrubs: every one stands where the Blender model has it. A tree is a
 // light trunk and a few hundred leaf cards, each a photographed spray of the model's own
 // leaves; the cards are lit as one round crown, so they read as a mass and not as sheets.
 
 type Places = Record<string, number[][]>;
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const wind = { value: 0 };
 
 function plain(m: THREE.Mesh) {
@@ -79,7 +76,7 @@ export const away = (ways: Box2[], x: number, z: number) => Math.min(...ways.map
 
 export async function plant(root: THREE.Object3D, ways: Box2[], small: boolean, shade: Shade) {
   const [gltf, places, leaves] = await Promise.all([
-    loader.loadAsync(`${BASE}trees${small ? '-s' : ''}.glb`),
+    glb(`trees${small ? '-s' : ''}`),
     fetch(`${BASE}trees.json`).then((r) => r.json() as Promise<{ trees: Places; shrubs: Places }>),
     picture('leaves', true, false, true),
   ]);

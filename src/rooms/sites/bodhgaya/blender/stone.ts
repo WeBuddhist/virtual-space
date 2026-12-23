@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Look } from './looks';
 import { squeezer, type Squeeze } from './squeeze';
+import { losses } from './recover';
 import { LIT, lit } from './night';
 
 // Loading and lighting of the parts made from the Blender model (blender/bodhgaya/web).
@@ -14,14 +15,27 @@ import { LIT, lit } from './night';
 export const BASE = '/models/mahabodhi/';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const images = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-
+/** A file of shapes. The build zips them (vite.config.ts), which saves visitors a third of the
+ *  way; the development server hands them out as they are. */
+export async function glb(file: string) {
+  const got = await fetch(`${BASE}${file}.glb`);
+  if (!got.ok) throw new Error(`${file}: ${got.status}`);
+  let data = await got.arrayBuffer();
+  const [a, b] = new Uint8Array(data, 0, 2);
+  if (a === 0x1f && b === 0x8b) {
+    if (typeof DecompressionStream === 'function') data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    // (iPhones before iOS 16.4)
+    else data = (await import('three/examples/jsm/libs/fflate.module.js')).gunzipSync(new Uint8Array(data)).slice().buffer as ArrayBuffer;
+  }
+  return loader.parseAsync(data, BASE);
+}
 
 const geometry = new Map<string, Promise<THREE.BufferGeometry[]>>();
 /** the meshes of a part, in order */
 export function geometries(file: string): Promise<THREE.BufferGeometry[]> {
   let p = geometry.get(file);
   if (!p) {
-    p = loader.loadAsync(`${BASE}${file}.glb`).then((gltf) => {
+    p = glb(file).then((gltf) => {
       const out: THREE.BufferGeometry[] = [];
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {
@@ -57,7 +71,7 @@ const waiting: Picture[] = [];
 let squeeze: Squeeze | null = null;
 /** call once, before any picture: lets the visitor's graphics chip keep them packed */
 export function packWith(renderer?: THREE.WebGLRenderer) {
-  const off = import.meta.env.DEV && new URLSearchParams(location.search).get('squeeze') === '0';
+  const off = losses() > 0 || (import.meta.env.DEV && new URLSearchParams(location.search).get('squeeze') === '0');
   squeeze = renderer && !off ? squeezer(renderer) : null;
 }
 

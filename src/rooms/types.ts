@@ -106,6 +106,10 @@ export interface Site {
    * Static meshes are merged after it, behind the loading veil (kit/merge.ts).
    */
   settled?: Promise<unknown>;
+  /** how long the loading veil may wait for `settled`, in ms (9000 if not given) */
+  patience?: number;
+  /** how much of it is in, 0 to 1: shown as a line on the loading veil */
+  progress?(): number;
   /** subtrees not to merge yet: stand-ins still waiting to be replaced when the merge runs */
   keepUnmerged?(o: THREE.Object3D): boolean;
 }

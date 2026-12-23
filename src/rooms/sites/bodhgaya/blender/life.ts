@@ -1,17 +1,14 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Box2 } from '../../../types';
 import { Gather } from './gather';
 import type { Shade } from './shade';
-import { BASE } from './stone';
+import { BASE, glb } from './stone';
 import { away, lamplit, wind } from './trees';
 
 // What people bring to the temple: prayer flags, garlands, mats and tables, and the men and
 // women who sit in practice under the trees. Plain coloured shapes, joined by patch of ground.
 
 interface Shape { name: string; kind: 'cloth' | 'garland' | 'figure' | 'thing'; at: number[][] }
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 function material(cloth: boolean) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, envMapIntensity: 0.5 });
@@ -54,7 +51,7 @@ function tint(g: THREE.BufferGeometry, hex: number) {
 
 /** `free` says whether a seated figure may stay at a place (not on a visitor's mat) */
 export async function life(root: THREE.Object3D, small: boolean, ways: Box2[], free: (x: number, z: number) => boolean, shade: Shade, solids: Box2[]) {
-  const [gltf, shapes] = await Promise.all([loader.loadAsync(`${BASE}life${small ? '-s' : ''}.glb`), fetch(`${BASE}life.json`).then((r) => r.json() as Promise<Shape[]>)]);
+  const [gltf, shapes] = await Promise.all([glb(`life${small ? '-s' : ''}`), fetch(`${BASE}life.json`).then((r) => r.json() as Promise<Shape[]>)]);
   gltf.scene.updateMatrixWorld(true);
   const plain = material(false), cloth = material(true), M = new THREE.Matrix4(), v = new THREE.Vector3(), mid = new THREE.Vector3(), box = new THREE.Box3();
   const find = (name: string) => {

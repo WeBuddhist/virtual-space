@@ -1,3 +1,4 @@
+import { losses, recover } from './recover';
 import * as THREE from 'three';
 import type { Box2, Cushion, OfferingSpot, Site, SiteContext } from '../../../types';
 import { buildPilgrims } from '../pilgrims';
@@ -93,6 +94,7 @@ const THINGS: Box2[] = [
 ];
 
 export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site {
+  if (renderer) recover(renderer);
   packWith(renderer);
   if (small) spare(2.4);
   const root = new THREE.Group();
@@ -113,7 +115,7 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
   const add = async (file: string, p: Part) => {
     const lite = small && !p.fine ? '-s' : '';
     const [geos, map, nor, metal] = await Promise.all([
-      geometries(file + lite), picture(`${file}-c`, true, p.fine ? 'at once' : !small), picture(`${file}-n`, false, !small),
+      geometries(file + lite), picture(`${file}-c`, true, p.fine && !losses() ? 'at once' : !small), picture(`${file}-n`, false, !small),
       p.metal ? picture(`${file}-m`, false, !small) : undefined,
     ]);
     const mat = stone(map, nor, { ...p, look: LOOKS[file] }, metal);
@@ -131,8 +133,11 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
       root.add(m);
     }
   };
+  // how much of what the first view needs is in, for the line on the loading screen
+  let arrived = 0, awaited = 0;
+  const count = <T>(p: Promise<T>) => { awaited++; void p.finally(() => { arrived++; }).catch(() => undefined); return p; };
   const load = async (late: boolean) => {
-    const res = await Promise.allSettled(Object.entries(PARTS).filter(([, p]) => !!p.late === late).map(([f, p]) => add(f, p)));
+    const res = await Promise.allSettled(Object.entries(PARTS).filter(([, p]) => !!p.late === late).map(([f, p]) => (late ? add(f, p) : count(add(f, p)))));
     const bad = res.filter((r) => r.status === 'rejected').length;
     console.info(`mahabodhi: ${late ? 'far side' : 'temple'} in ${(performance.now() - t0).toFixed(0)}ms${bad ? `, ${bad} parts missing` : ''}`);
   };
@@ -142,9 +147,9 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
   const people = () => life(root, small, WAYS, (x, z) => !MATS.some(([a, b]) => Math.hypot(a - x, b - z) < 1.1) && !onLoop(x, z), shade, colliders).catch((e) => console.warn('mahabodhi: life', e));
   const settled = Promise.all([
     load(false),
-    stupas(root, small, colliders, BOUNDS, WAYS, shade).catch((e) => console.warn('mahabodhi: stupas', e)),
-    plant(root, WAYS, small, shade).catch((e) => console.warn('mahabodhi: trees', e)),
-    backdrop(root, small).then((n) => { dusk = n; }, (e) => console.warn('mahabodhi: backdrop', e)),
+    count(stupas(root, small, colliders, BOUNDS, WAYS, shade)).catch((e) => console.warn('mahabodhi: stupas', e)),
+    count(plant(root, WAYS, small, shade)).catch((e) => console.warn('mahabodhi: trees', e)),
+    count(backdrop(root, small)).then((n) => { dusk = n; }, (e) => console.warn('mahabodhi: backdrop', e)),
   ]);
   void settled.then(() => Promise.all([load(true), people()])).then(() => shade.build(root)).then(() => sharpen());
 
@@ -285,6 +290,9 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
       { name: { en: 'Prostration boards', bo: 'ཕྱག་ཁྲི།' }, at: new THREE.Vector3(-1, 0, 15.8) },
     ],
     settled,
+    // on a slow line, a longer wait is better than a temple with its front missing
+    patience: 60000,
+    progress: () => (awaited ? arrived / awaited : 0),
     keepUnmerged: (o) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true; return false; },
     update(dt, night, elapsed) {
       pilgrims.update(dt);
