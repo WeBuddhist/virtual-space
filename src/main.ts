@@ -8,7 +8,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import './style.css';
 import { applyDom, getLang, onLangChange, pick, setLang, t, type Key } from './i18n';
 import { ROOM_CAPACITY, TEMPLE_IDS, parseRoom, roomId, INSTANCES_PER_TEMPLE } from '../shared/rooms';
-import { TEMPLES, wantsBlender } from './rooms';
+import { TEMPLES } from './rooms';
+import { wantsEarlier } from './rooms/sites/bodhgaya/which';
 import { activeService, isDay, templeClock } from './rooms/clock';
 import type { BowStyle } from './rooms/types';
 import { buildWorld, type Cushion } from './world';
@@ -53,9 +54,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const params = new URLSearchParams(location.search);
 (performance as any).__t0 = performance.now();
-// the real-size Bodh Gaya being tried out has other distances, so its visitors get a room of
-// their own: nobody in the usual temple would see them standing inside a wall
-const HOME = roomId('bodhgaya', wantsBlender() ? 20 : 1);
+// the earlier Bodh Gaya (sites/bodhgaya/which.ts) has other distances, so its visitors get a room
+// of their own: nobody in the usual temple would see them standing inside a wall
+const HOME = roomId('bodhgaya', wantsEarlier() ? 20 : 1);
 let room = params.get('room') ?? HOME;
 if (!parseRoom(room)) room = HOME;
 const temple = TEMPLES[parseRoom(room)!.temple];
@@ -92,8 +93,8 @@ await Promise.race([
   new Promise((r) => setTimeout(r, 2500)),
 ]);
 
-// A phone builds a smaller area round the temple's heart and, at Bodh Gaya, the lighter
-// hand-made architecture; a desktop gets all of it (kit/area.ts). The statues are the same on both.
+// A phone builds a smaller area round the temple's heart or, at Bodh Gaya, all of it from
+// lighter parts; a desktop gets everything (kit/area.ts). The statues are the same on both.
 const small = wantsSmallArea();
 const world = buildWorld(renderer, temple, await sitePending, small);
 const RESIDENTS = temple.residents.map((r, i) => ({ ...r, ...RESIDENT_LOOKS[i % RESIDENT_LOOKS.length] }));

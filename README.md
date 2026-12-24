@@ -48,11 +48,11 @@ Each temple has a notice board of the events on WeBuddhist, standing on the way 
 A touch screen whose short side is at most 900 px loads a lighter temple (`src/kit/area.ts`):
 
 - **A smaller area** round each temple's heart (`AREA` in each site). Walking stops at its edge, scenery beyond it is not built, and the haze closes in. Every seat, offering spot, the burner and the circumambulation path stay inside and in place, so phone and desktop visitors in one room still see each other in the same seats.
-- **Bodh Gaya's hand-made architecture**, about half the triangles of the Kimi one.
+- **Lighter parts at Bodh Gaya**: the whole site, from smaller pictures and about half the triangles. A device that loses its graphics twice over it gets the earlier temple instead (`src/rooms/sites/bodhgaya/which.ts`).
 
 The statues are not made lighter: every device gets the same Gaussian-splat images (`src/kit/splat.ts`), with the sculpted stand-ins shown only while a splat loads.
 
-`?area=small` or `?area=full` forces either on any device; `?site=kimi` or `?site=hand` picks Bodh Gaya's architecture.
+`?area=small` or `?area=full` forces either on any device; `?site=before` opens the earlier Bodh Gaya (`?site=kimi` or `?site=hand` picks its architecture).
 
 ## Deploy (Cloudflare)
 
