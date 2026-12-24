@@ -1,5 +1,6 @@
 import { greatBuddha } from './image';
-import { losses, recover } from './recover';
+import { losses } from '../which';
+import { recover } from './recover';
 import * as THREE from 'three';
 import type { Box2, Cushion, OfferingSpot, Site, SiteContext } from '../../../types';
 import { buildPilgrims } from '../pilgrims';
@@ -18,7 +19,7 @@ import { life } from './life';
 // Mahabodhi Temple at its real size, made from the Blender model (blender/bodhgaya). Origin at
 // the centre of the main tower, on the marble floor; +x east, +z south, metres. The parts are
 // made by blender/bodhgaya/web and served from public/models/mahabodhi.
-// Tried out with ?site=blender; the hand-made site (../index.ts) stays the room's own.
+// The earlier site (../index.ts) stays for devices this one is too much for (../which.ts).
 
 const W = -Math.PI / 2, N = Math.PI, S = 0, HALF = Math.PI;
 /** where a part stands besides its own place: turned about the upright line through (x, z), then moved */
@@ -280,6 +281,8 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
       ...TALL, box(20.6, 26.25, 3.4, 12.2), box(27.6, 41, -12, -4.4), box(27.6, 41, 4.4, 12), // posts, and the shrines beside the way in
       { x0: 2.25, x1: 8.3, z0: -2.25, z1: 2.25, y0: 5.2 }, { x0: 8.3, x1: 14.3, z0: -1.9, z1: 1.9, y0: 3.7 }, { x0: 14, x1: 18, z0: -2.4, z1: 2.4, y0: 4.8 },
     ],
+    // on the marble before the gateway, clear of the flowers
+    board: { at: new THREE.Vector3(40.7, 0, -2.2), yaw: 1.2 },
     kora: {
       path: LOOP.map((p) => p.clone()),
       inside: (p) => p.x > RAIL.x0 && p.x < RAIL.x1 && p.z > RAIL.z0 && p.z < RAIL.z1,

@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Look } from './looks';
 import { squeezer, type Squeeze } from './squeeze';
-import { losses } from './recover';
+import { losses } from '../which';
 import { LIT, lit } from './night';
 
 // Loading and lighting of the parts made from the Blender model (blender/bodhgaya/web).

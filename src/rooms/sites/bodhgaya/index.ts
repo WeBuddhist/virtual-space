@@ -7,7 +7,8 @@ import { buildShrine, IMAGE_FACE, LEDGE } from './shrine';
 import { loadKimi, useKimi } from './kimi';
 import { buildTower, SANCTUM, TEMPLE, TOWER_COLLIDERS } from './tower';
 
-// Mahabodhi Temple, Bodh Gaya (see docs/rooms/bodhgaya/reference.md).
+// Mahabodhi Temple, Bodh Gaya (see docs/rooms/bodhgaya/reference.md): the earlier, lighter site.
+// The room's own is now blender/; which.ts says when this one is used instead.
 // Origin at the east door; +x east, +z south; the temple faces east (+x).
 
 export function bodhgayaSite({ scene, rng, small }: SiteContext): Site {
