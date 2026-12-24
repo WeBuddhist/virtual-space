@@ -7,7 +7,7 @@ import type * as Spark from '@sparkjsdev/spark';
 
 let lib: Promise<typeof Spark> | null = null;
 
-/** hand the splat library to `use` once it has loaded */
-export function withSpark(use: (spark: typeof Spark) => void) {
-  (lib ??= import('@sparkjsdev/spark')).then(use).catch((e) => console.warn('splats unavailable', e));
+/** hand the splat library to `use` once it has loaded; resolves when `use` is done, or cannot be */
+export function withSpark(use: (spark: typeof Spark) => unknown): Promise<unknown> {
+  return (lib ??= import('@sparkjsdev/spark')).then(use).catch((e) => console.warn('splats unavailable', e));
 }

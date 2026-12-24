@@ -1,3 +1,4 @@
+import { greatBuddha } from './image';
 import { losses, recover } from './recover';
 import * as THREE from 'three';
 import type { Box2, Cushion, OfferingSpot, Site, SiteContext } from '../../../types';
@@ -38,7 +39,7 @@ const PARTS: Record<string, Part> = {
   garden: { shadow: false },
   'approach-0': { rough: 0.6 }, 'approach-1': { rough: 0.6 }, 'approach-2': { rough: 0.6 }, 'approach-3': { rough: 0.6 },
   torana: {},
-  sanctum: { flood: 0, metal: true, rough: 0.2 }, buddha: { flood: 0, rough: 0, roughness: 0.42, metal: true },
+  sanctum: { flood: 0, metal: true, rough: 0.2 },
   guards: { metal: true, rough: 0.4 },
   spire: { roughness: 0.34, metal: true },
   // out of sight from where visitors arrive: these come after the rest
@@ -145,13 +146,16 @@ export function blenderSite({ scene, rng, small, renderer }: SiteContext): Site 
   // the stupas add themselves to the walls once their places are known
   const colliders = [...WALLS, ...THINGS];
   const people = () => life(root, small, WAYS, (x, z) => !MATS.some(([a, b]) => Math.hypot(a - x, b - z) < 1.1) && !onLoop(x, z), shade, colliders).catch((e) => console.warn('mahabodhi: life', e));
+  const image = greatBuddha(scene, root);
   const settled = Promise.all([
     load(false),
+    count(image.seen).catch((e) => console.warn('mahabodhi: image', e)),
     count(stupas(root, small, colliders, BOUNDS, WAYS, shade)).catch((e) => console.warn('mahabodhi: stupas', e)),
     count(plant(root, WAYS, small, shade)).catch((e) => console.warn('mahabodhi: trees', e)),
     count(backdrop(root, small)).then((n) => { dusk = n; }, (e) => console.warn('mahabodhi: backdrop', e)),
   ]);
-  void settled.then(() => Promise.all([load(true), people()])).then(() => shade.build(root)).then(() => sharpen());
+  // the image itself first, for it is what visitors come for; then what is out of sight from the gate
+  void settled.then(() => image.nearBy()).then(() => Promise.all([load(true), people()])).then(() => shade.build(root)).then(() => sharpen());
 
   // ---- seats: three mats before the image, six by the Bodhi tree, nine prostration boards ----
   const cushions: Cushion[] = [];
