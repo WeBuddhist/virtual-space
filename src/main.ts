@@ -676,9 +676,9 @@ let myName = Math.floor(Math.random() * NAMES.length);
 let myColor = '#bdc5ad';
 makeTag(selfTagId, myName, myColor, true, session.person?.name);
 
-// residents keep their seats in every room, in their own tradition's robes
+// residents keep their seats in every room, in their own tradition's robes or lay dress
 const residentAvatars = RESIDENTS.map((r, i) => {
-  const a = new Avatar({ ...DEFAULT_LOOK, ...(r.robe ? { robe: r.robe } : {}), ...(r.shirt ? { shirt: r.shirt } : {}) });
+  const a = new Avatar({ ...DEFAULT_LOOK, ...(r.who ? { who: r.who } : {}), ...(r.dress ? { dress: r.dress } : {}), ...(r.robe ? { robe: r.robe } : {}), ...(r.shirt ? { shirt: r.shirt } : {}) });
   const c = world.cushions[r.seat];
   a.root.position.copy(c.position);
   a.root.rotation.y = c.yaw ?? Math.PI;
