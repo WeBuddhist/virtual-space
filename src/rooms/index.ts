@@ -125,6 +125,36 @@ export const TEMPLES: Record<TempleId, TempleDef> = {
     sky: { dayTop: 0x8fb4dc, dayBottom: 0xdde6ea, fog: 0xd6dfe2, fogNear: 110, fogFar: 560 },
     loadSite: () => import('./sites/mahayana').then((m) => m.mahayanaSite),
   },
+  ushnisha: {
+    id: 'ushnisha',
+    tradition: 'vajrayana',
+    // the yearly puja of Siddhartha's Intent Taiwan, presided over by Dzongsar Jamyang Khyentse
+    // Rinpoche: its 壇城 in the land of the sadhana (docs/rooms/ushnisha/reference.md).
+    // Tibetan names marked (review) await a native speaker.
+    name: { en: 'Uṣṇīṣavijayā Puja', bo: 'གཙུག་ཏོར་རྣམ་པར་རྒྱལ་མའི་མཆོད་པ།' }, // (review)
+    place: { en: "Siddhartha's Intent Taiwan, Taipei", bo: 'ཐེ་ཝན། ཐེ་ཕེ།' }, // (review)
+    // the hall in Taipei where the puja is held; events there, or named for it, go on its board
+    where: { lat: 25.034431, lon: 121.568809, names: ['Hua Nan', '華南', 'Ushnisha', 'Uṣṇīṣa', '佛頂尊勝'] },
+    hall: {
+      name: { en: 'Mandala of Uṣṇīṣavijayā', bo: 'གཙུག་ཏོར་རྣམ་པར་རྒྱལ་མའི་དཀྱིལ་འཁོར།' }, // (review)
+      signboard: 'གཙུག་ཏོར་རྣམ་པར་རྒྱལ་མ',
+      pillarColor: 0xd8aa48, wallColor: 0xf3efe6, roofColor: 0xd8aa48,
+    },
+    // the 壇城 has no statue to show (the image on top is not yet photographed)
+    statues: [],
+    instruments: ['bell-dorje', 'damaru', 'nga-drum', 'rolmo', 'singing-bowl'],
+    bowStyles: ['tibetan-prostration', 'five-point'],
+    // the puja's day, 8:00 to 17:00 Taipei time
+    services: [{ kind: 'dawn', hour: 8, minute: 0 }, { kind: 'evening', hour: 17, minute: 0 }],
+    timeZone: 'Asia/Taipei',
+    // lay practitioners in white, as some who serve at the puja wear
+    residents: SEATING.ushnisha.residents.map((seat, i) => ({
+      seat, who: i % 2 ? 'man' : 'woman', dress: 'white', pose: i % 2 ? 'beads' : 'kneel',
+    })),
+    // the deep blue of a thangka's sky, clear to the horizon
+    sky: { dayTop: 0x2f62b8, dayBottom: 0xbcd3ee, fog: 0xcfdcef, fogNear: 60, fogFar: 260 },
+    loadSite: () => import('./sites/ushnisha').then((m) => m.ushnishaSite),
+  },
 };
 
 export const TEMPLE_LIST = TEMPLE_IDS.map((id) => TEMPLES[id]);

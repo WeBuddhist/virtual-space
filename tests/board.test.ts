@@ -8,6 +8,7 @@ const SITES = {
   tibetan: { spawn: new THREE.Vector3(0, 0, -36), spawnYaw: 0, area: { x0: -20, x1: 20, z0: -18, z1: 28 } },
   theravada: { spawn: new THREE.Vector3(-26, 0, 0), spawnYaw: Math.PI / 2, area: { x0: -20, x1: 70, z0: -16, z1: 22 } },
   mahayana: { spawn: new THREE.Vector3(2.5, 0, 62), spawnYaw: Math.PI, area: { x0: -24, x1: 24, z0: -24, z1: 58 } },
+  ushnisha: { spawn: new THREE.Vector3(0, 0, -16), spawnYaw: 0, area: { x0: -14, x1: 14, z0: -20, z1: 12 } },
 };
 const inside = (p: { x: number; z: number }, a: { x0: number; x1: number; z0: number; z1: number }, margin: number) =>
   p.x >= a.x0 + margin && p.x <= a.x1 - margin && p.z >= a.z0 + margin && p.z <= a.z1 - margin;

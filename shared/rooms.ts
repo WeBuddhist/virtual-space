@@ -1,7 +1,7 @@
 // Room ids shared by the client and the Worker. Each temple has several
 // instances ("servers") so a busy temple can spread visitors across copies.
 
-export const TEMPLE_IDS = ['bodhgaya', 'tibetan', 'theravada', 'mahayana'] as const;
+export const TEMPLE_IDS = ['bodhgaya', 'tibetan', 'theravada', 'mahayana', 'ushnisha'] as const;
 export type TempleId = (typeof TEMPLE_IDS)[number];
 
 /** cushion count per temple and the cushions held by resident practitioners */
@@ -10,6 +10,7 @@ export const SEATING: Record<TempleId, { cushions: number; residents: number[] }
   tibetan: { cushions: 18, residents: [0, 2, 5, 9] },
   theravada: { cushions: 18, residents: [0, 2, 5, 9] },
   mahayana: { cushions: 18, residents: [0, 2, 5, 9] },
+  ushnisha: { cushions: 18, residents: [1, 4, 8, 15] },
 };
 
 export const INSTANCES_PER_TEMPLE = 20;

@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { DressId, Who } from '../../shared/looks';
 import type { TempleId } from '../../shared/rooms';
 
 export type Bilingual = { en: string; bo: string };
@@ -51,7 +52,11 @@ export interface OfferingSpot {
 export interface Landmark { name: Bilingual; at: THREE.Vector3 }
 
 /** a resident practitioner who stays on one seat */
-export interface Resident { seat: number; robe?: number; shirt?: number; pose?: 'kneel' | 'bow' | 'beads' }
+export interface Resident {
+  seat: number; robe?: number; shirt?: number; pose?: 'kneel' | 'bow' | 'beads';
+  /** lay practitioners: who they are and what they wear (a monk in robes if left out) */
+  who?: Who; dress?: DressId;
+}
 
 /** everything a temple's buildings contribute to the shared world */
 export interface Site {

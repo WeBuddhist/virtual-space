@@ -77,6 +77,28 @@ describe('which temple an event is held at', () => {
   });
 });
 
+describe('the Uṣṇīṣavijayā Puja', () => {
+  // as the backend sent it on 26 December 2026, cut down
+  const PUJA: ApiEvent = {
+    id: '923666fb',
+    group_name: "Siddhartha's Intent Taiwan",
+    location: { name: 'Hua Nan Commercial Bank Corporate Plaza', latitude: 25.034431, longitude: 121.568809 },
+    start_date: '2026-12-25T00:00:00Z', end_date: '2027-01-03T09:00:00Z',
+    timezone: 'Asia/Taipei', start_time: '08:00', end_time: '17:00',
+    is_one_day: false, is_recurring: false, event_format: 'hybrid',
+    metadata: [{ name: '13th Ushnishavijya Puja', language: 'EN' }, { name: '第13屆佛頂尊勝佛母法會', language: 'ZH' }],
+  };
+  const ROOMS: Whereabouts[] = [...TEMPLES, { id: 'ushnisha', lat: 25.034431, lon: 121.568809, names: ['Hua Nan', '華南', 'Ushnisha', 'Uṣṇīṣa', '佛頂尊勝'] }];
+  it('goes on the board of its own room, from the hall’s map point', () => {
+    expect(templeOf(PUJA, '13th Ushnishavijya Puja', ROOMS)).toBe('ushnisha');
+  });
+  it('is found by the hall’s name, or by its own title where it has no place', () => {
+    expect(templeOf({ ...PUJA, location: { name: '華南銀行總行大樓國際會議中心' } }, 'x', ROOMS)).toBe('ushnisha');
+    expect(templeOf({ ...PUJA, location: null }, '13th Ushnishavijya Puja', ROOMS)).toBe('ushnisha');
+    expect(templeOf({ ...PUJA, location: null }, '第13屆佛頂尊勝佛母法會', ROOMS)).toBe('ushnisha');
+  });
+});
+
 describe('reading an event', () => {
   it('takes the text in the visitor’s language, else English', () => {
     expect(readEvent(PRAYERS, 'bo', TEMPLES)!.title).toBe('བཀའ་འགྱུར་སྨོན་ལམ།');
